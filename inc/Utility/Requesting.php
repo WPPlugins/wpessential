@@ -2,13 +2,8 @@
 
 namespace WPEssential\Plugins\Utility;
 
-use WPEssential\Plugins\Helper\Help;
-use WPEssential\Plugins\Helper\AuthGuard;
-
 final class Requesting
 {
-	use Help, AuthGuard;
-
 	public static function constructor ()
 	{
 		add_action( 'wp_ajax_nopriv_auth', [ __CLASS__, 'login' ] );
@@ -25,7 +20,7 @@ final class Requesting
 		$data                    = [];
 		$data[ 'user_login' ]    = sanitize_text_field( wpe_array_get( $_POST, 'user_login' ) );
 		$data[ 'user_password' ] = sanitize_text_field( wpe_array_get( $_POST, 'user_password' ) );
-		self::authorized( $data );
+		AuthGuard::authorized( $data );
 	}
 
 	public static function registrar ()
@@ -46,7 +41,7 @@ final class Requesting
 		wpe_ajax_authorized();
 
 		$image_url = sanitize_text_field( wpe_array_get( $_POST, 'user' ) );
-		wpe_error( self::get_image_from_url() );
+		wpe_error( wpe_get_image_from_url() );
 		return;
 	}
 }

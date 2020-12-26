@@ -16,10 +16,10 @@ return apply_filters(
 			  ->default( 2 )
 			  ->options(
 				  [
-					  '1' => __( '1', 'wpessential' ),
-					  '2' => __( '2', 'wpessential' ),
-					  '3' => __( '3', 'wpessential' ),
-					  '4' => __( '4', 'wpessential' ),
+					  '12' => __( '1', 'wpessential' ),
+					  '6'  => __( '2', 'wpessential' ),
+					  '4'  => __( '3', 'wpessential' ),
+					  '3'  => __( '4', 'wpessential' ),
 				  ]
 			  )
 			  ->toArray(),
@@ -49,6 +49,7 @@ return apply_filters(
 		Select::make( __( 'Comment Compare', 'wpessential' ) )
 			  ->options(
 				  [
+					  ''   => __( 'Default', 'wpessential' ),
 					  '='  => __( 'Equal', 'wpessential' ),
 					  '!=' => __( 'Not Equal', 'wpessential' ),
 					  '>'  => __( 'Greater Than', 'wpessential' ),
@@ -61,7 +62,7 @@ return apply_filters(
 		MultiSelect::make( __( 'Post Not In', 'wpessential' ) )
 				   ->desc( __( 'Specify post NOT to retrieve. Use post ids', 'wpessential' ) )
 				   ->options(
-					   wpe_get_post(
+					   wpe_get_posts(
 						   [
 							   'post_type'      => 'post',
 							   'posts_per_page' => - 1

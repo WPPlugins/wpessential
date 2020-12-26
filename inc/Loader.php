@@ -2,12 +2,6 @@
 
 namespace WPEssential\Plugins;
 
-use WPEssential\Plugins\Theme\Setup;
-use WPEssential\Plugins\Utility\BuildersInit;
-use WPEssential\Plugins\Utility\Requesting;
-use WPEssential\Plugins\Utility\RegisterAssets;
-use WPEssential\Plugins\Utility\Enqueue;
-
 final class Loader
 {
 	/**
@@ -56,9 +50,9 @@ final class Loader
 	public static function autoload ()
 	{
 		$theme_name = wp_get_theme();
-		$theme_name = $theme_name->get( 'Name' );
+		$theme_name = str_replace( [ ' ', '_', '-' ], '', $theme_name->get( 'Name' ) );
 		$psr        = [
-			'WPEssential\\Plugins\\'                        => WPE_DIR . 'inc/',
+			'WPEssential\\Plugins\\'              => WPE_DIR . 'inc/',
 			"WPEssential\\Theme\\{$theme_name}\\" => get_template_directory() . '/inc/',
 		];
 
@@ -74,24 +68,36 @@ final class Loader
 
 	public static function load_files ()
 	{
-		require_once WPE_DIR . 'inc/query-functions.php';
-		require_once WPE_DIR . 'inc/functions.php';
+		require_once WPE_DIR . 'inc/Functions/general.php';
+		require_once WPE_DIR . 'inc/Functions/file.php';
+		require_once WPE_DIR . 'inc/Functions/image.php';
+		require_once WPE_DIR . 'inc/Functions/post.php';
+		require_once WPE_DIR . 'inc/Functions/query.php';
+		require_once WPE_DIR . 'inc/Functions/template.php';
+		require_once WPE_DIR . 'inc/Functions/style.php';
+		require_once WPE_DIR . 'inc/Functions/element.php';
+		require_once WPE_DIR . 'inc/Functions/array.php';
+
 		require_once WPE_DIR . 'inc/Libraries/ClassLoader.php';
 	}
 
 	public static function start ()
 	{
-		Requesting::constructor();
-		RegisterAssets::constructor();
-		Enqueue::constructor();
-		Setup::constructor();
+		Utility\Requesting::constructor();
+		Utility\RegisterAssets::constructor();
+		Utility\Enqueue::constructor();
+		Utility\ScriptLoader::constructor();
+		Theme\Setup::constructor();
+		//Utility\RestApi::constructor();
 	}
 
 	public static function init ()
 	{
 		do_action( 'wpessential_init' );
-		BuildersInit::constructor();
-		load_plugin_textdomain( 'wpessential', false, WPE_DIR . 'language' );
+		load_plugin_textdomain( 'wpessential', false, WPE_DIR . '/language' );
+		Utility\RegisterPostStatus::constructor();
+		Utility\BuildersInit::constructor();
+		Utility\PageTemplates::constructor();
 	}
 
 	public static function options ()

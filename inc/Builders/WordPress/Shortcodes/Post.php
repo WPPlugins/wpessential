@@ -2,8 +2,8 @@
 
 namespace WPEssential\Plugins\Builders\WordPress\Shortcodes;
 
-use WPEssential\Plugins\Builders\WordPress\Utility\Base;
 use WPEssential\Plugins\Builders\WordPress\Implement\Shortcodes;
+use WPEssential\Plugins\Builders\WordPress\Utility\Base;
 
 class Post extends Base implements Shortcodes
 {
@@ -35,16 +35,10 @@ class Post extends Base implements Shortcodes
 			return __( "Please add the shortcode attributes to run the output of [{$this->get_base_name()}].", 'wpessential' );
 		}
 
-		$style          = '1';
+		$style = wpe_array_get( $atts, 'style', '1' );
 
-		extract( $atts );
-
-		wp_enqueue_style( 'wpessential-blog-post' );
-		wp_enqueue_style( 'wpessential-blog-post-color' );
-		wp_enqueue_style( 'wpessential-blog-post-res' );
-
-		$file_path = apply_filters( "wpe/shortcodes/wpessential_blog_post/template", WPE_DIR );
-		$template  = wpe_template_load( "{$file_path}templates/wpessential-blog-post-style-{$style}.php" );
+		$file_path = apply_filters( "wpe/shortcodes/wpessential_blog_post/template", 'wpessential-blog-post' );
+		$template  = wpe_plugin_template_load( $file_path, "style-{$style}.php" );
 
 		ob_start();
 		include $template;

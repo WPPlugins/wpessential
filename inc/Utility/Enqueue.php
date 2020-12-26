@@ -20,9 +20,12 @@ final class Enqueue
 	public static function frontend_enqueue ()
 	{
 		$list = [
-			'fontawesome',
+			'font-awesome',
 			'animate',
-			'wpessential'
+			'wpessential',
+			'wpessential-blog-post',
+			'wpessential-blog-post-res',
+			'wpessential-blog-post-color'
 		];
 		$list = apply_filters( 'wpe/frontend/css', $list );
 		$list = array_filter( $list );
@@ -71,7 +74,7 @@ final class Enqueue
 		$localization = [
 			'ajaxurl'   => admin_url( 'admin-ajax.php' ),
 			'web_plug'  => WPE_URL,
-			'nonce'     => wp_create_nonce( 'wpe_request_nonce' ),
+			'nonce'     => wp_create_nonce( WPE_NONCE ),
 			'ajaxshort' => '/wp-admin/admin-ajax.php',
 			'root'      => home_url( '/' ),
 		];
