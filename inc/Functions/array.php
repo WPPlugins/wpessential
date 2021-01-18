@@ -176,6 +176,10 @@ if ( ! function_exists( 'wpe_array_forget' ) ) {
 if ( ! function_exists( 'wpe_array_get' ) ) {
 	function wpe_array_get ( $array, $key, $default = null )
 	{
+		if ( is_object( $array ) ) {
+			$array = (array) $array;
+		}
+
 		return Arr::get( $array, $key, $default );
 	}
 }
@@ -441,5 +445,19 @@ if ( ! function_exists( 'wpe_array_reduce' ) ) {
 		}
 
 		return implode( ',', $return );
+	}
+}
+
+/**
+ * Array Prefix adding
+ *
+ * @param array $array Define array.
+ * @param string $prefix Define prefix.
+ * @return array
+ */
+if ( ! function_exists( 'wpe_array_key_prefix' ) ) {
+	function wpe_array_key_prefix ( $array, $prefix )
+	{
+		return array_combine( array_map( function ( $key ) use ( $prefix ) { return $prefix . $key; }, array_keys( $array ) ), $array );
 	}
 }

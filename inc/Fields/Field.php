@@ -5,7 +5,6 @@
 
 namespace WPEssential\Plugins\Fields;
 
-use Closure;
 use JsonSerializable;
 use WPEssential\Plugins\Implement\Arrayable;
 use WPEssential\Plugins\Loader;
@@ -151,39 +150,48 @@ abstract class Field extends Callback implements Arrayable, JsonSerializable
 	];
 
 	/**
-	 * The custom components registered for fields.
+	 * Add an array of elementor css selectors
 	 *
 	 * @var array
 	 */
-	public static array $customType = [];
+	public array $selectors = [];
 
 	/**
-	 * The callback to be used to add the list of categories in filed.
+	 * Add an string of elementor css selectors
 	 *
-	 * @var \Closure
+	 * @var string
 	 */
-	public Closure $categoryCallback;
+	public string $selector = '';
 
 	/**
-	 * The callback to be used to add the list of single posts in filed.
+	 * Add an array of elementor css selectors
 	 *
-	 * @var \Closure
+	 * @var array
 	 */
-	public Closure $singleCallback;
+	public array $wrap_selectors = [];
 
 	/**
-	 * The callback to be used to add the list of post types in filed.
+	 * Add an string of elementor css selectors
 	 *
-	 * @var \Closure
+	 * @var string
 	 */
-	public Closure $postTypesCallback;
+	public string $wrap_selector = '';
 
 	/**
-	 * The callback to be used to add the list of taxonomies in filed.
+	 * Add responsive true or false
 	 *
-	 * @var \Closure
+	 * @var bool
 	 */
-	public Closure $taxonomyCallback;
+	public bool $responsive = false;
+
+	/**
+	 * Add global true or false
+	 *
+	 * @var array
+	 */
+	public array $global = [
+		'active' => false
+	];
 
 	/**
 	 * Create a new element.
@@ -223,13 +231,19 @@ abstract class Field extends Callback implements Arrayable, JsonSerializable
 	 * @param string $id
 	 */
 
-	public function __construct ( string $name, string $id = '' )
+	public function __construct ( string $name = '', string $id = '' )
 	{
 		$this->name = sprintf( __( '%s', 'wpessentil' ), $name );
 		if ( ! $id ) {
 			$id = str_replace( ' ', '_', strtolower( $name ) );
 		}
-		$this->key = WPE_SETTINGS . '_' . $id;
+
+		if ( $id ) {
+			$this->key = WPE_SETTINGS . '_' . $id;
+		}
+
 		$this->editor( Loader::$editor );
+
+		return $this;
 	}
 }

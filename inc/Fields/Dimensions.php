@@ -18,7 +18,7 @@ class Dimensions extends Field implements Fields
 	 *
 	 * @var string
 	 */
-	public string $allowedDimensions;
+	public string $allowed_dimensions;
 
 	/**
 	 * Set the callback to be used for determining the field's to show the available values are all, horizontal, vertical or an array [ 'top', 'right', 'bottom', 'left' ].
@@ -26,9 +26,9 @@ class Dimensions extends Field implements Fields
 	 * @param array $callback
 	 * @return $this
 	 */
-	public function allowedDimensions ( array $callback )
+	public function allowed_dimensions ( array $callback )
 	{
-		$this->allowedDimensions = $callback;
+		$this->allowed_dimensions = $callback;
 
 		return $this;
 	}

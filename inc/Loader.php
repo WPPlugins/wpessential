@@ -4,6 +4,7 @@ namespace WPEssential\Plugins;
 
 final class Loader
 {
+	private static object $theme_info;
 	/**
 	 * The set the editor for shortcodes page builders.
 	 *
@@ -31,6 +32,7 @@ final class Loader
 		add_action( 'plugins_loaded', [ __CLASS__, 'on_plugins_loaded' ], - 1 );
 		add_action( 'plugins_loaded', [ __CLASS__, 'autoload' ], 100 );
 		add_action( 'init', [ __CLASS__, 'init' ], 1000 );
+		add_action( 'admin_init', [ __CLASS__, 'admin_init' ], 1000 );
 	}
 
 	/**
@@ -49,25 +51,22 @@ final class Loader
 
 	public static function autoload ()
 	{
-		$theme_name = wp_get_theme();
-		$theme_name = str_replace( [ ' ', '_', '-' ], '', $theme_name->get( 'Name' ) );
+		$theme_info = wpe_theme_info();
 		$psr        = [
-			'WPEssential\\Plugins\\'              => WPE_DIR . 'inc/',
-			"WPEssential\\Theme\\{$theme_name}\\" => get_template_directory() . '/inc/',
+			"WPEssential\\Theme\\{$theme_info->NameSpace}\\" => get_template_directory() . '/inc/',
 		];
 
-		$class_loader = new Libraries\ClassLoader;
+		$class_loader = require WPE_DIR . 'vendor/autoload.php';
 
 		foreach ( $psr as $prefix => $paths ) {
-			$class_loader->addNamespace( $prefix, $paths );
+			$class_loader->addPsr4( $prefix, $paths );
 		}
-
-		$class_loader->register();
 
 	}
 
 	public static function load_files ()
 	{
+		require_once WPE_DIR . 'inc/Functions/api.php';
 		require_once WPE_DIR . 'inc/Functions/general.php';
 		require_once WPE_DIR . 'inc/Functions/file.php';
 		require_once WPE_DIR . 'inc/Functions/image.php';
@@ -77,18 +76,6 @@ final class Loader
 		require_once WPE_DIR . 'inc/Functions/style.php';
 		require_once WPE_DIR . 'inc/Functions/element.php';
 		require_once WPE_DIR . 'inc/Functions/array.php';
-
-		require_once WPE_DIR . 'inc/Libraries/ClassLoader.php';
-	}
-
-	public static function start ()
-	{
-		Utility\Requesting::constructor();
-		Utility\RegisterAssets::constructor();
-		Utility\Enqueue::constructor();
-		Utility\ScriptLoader::constructor();
-		Theme\Setup::constructor();
-		//Utility\RestApi::constructor();
 	}
 
 	public static function init ()
@@ -98,6 +85,22 @@ final class Loader
 		Utility\RegisterPostStatus::constructor();
 		Utility\BuildersInit::constructor();
 		Utility\PageTemplates::constructor();
+	}
+
+	public static function admin_init ()
+	{
+		do_action( 'wpe_admin_init' );
+	}
+
+	public static function start ()
+	{
+		Utility\AdminMenu::constructor();
+		Utility\Requesting::constructor();
+		Utility\RegisterAssets::constructor();
+		Utility\Enqueue::constructor();
+		Utility\ScriptLoader::constructor();
+		Theme\Setup::constructor();
+		//Utility\RestApi::constructor();
 	}
 
 	public static function options ()
