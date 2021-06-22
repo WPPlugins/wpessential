@@ -69,6 +69,23 @@ final class Enqueue
 
 	}
 
+	public static function admin_page_enqueue ()
+	{
+		$list = apply_filters( 'wpe/admin_page/css', [] );
+		$list = array_filter( $list );
+		if ( $list ) {
+			wp_enqueue_style( $list );
+		}
+
+		$list = apply_filters( 'wpe/admin_page/js', [] );
+		$list = array_filter( $list );
+		if ( $list ) {
+			wp_enqueue_script( $list );
+		}
+
+		self::localization();
+	}
+
 	public static function localization ()
 	{
 		$localization = [
@@ -80,25 +97,6 @@ final class Enqueue
 		];
 		$localization = apply_filters( 'wpe/localization', $localization );
 		wp_localize_script( 'jquery', 'WPEssential', $localization );
-	}
-
-	public static function admin_page_enqueue ()
-	{
-		$list = apply_filters( 'wpe/admin_page/css', [] );
-		$list = array_filter( $list );
-		if ( $list ) {
-			foreach ( $list as $style ) {
-				wp_enqueue_style( $style );
-			}
-		}
-
-		$list = apply_filters( 'wpe/admin_page/js', [] );
-		$list = array_filter( $list );
-		if ( $list ) {
-			wp_enqueue_script( [ $list ] );
-		}
-
-		self::localization();
 	}
 
 	public static function elementor_editor_after_enqueue ()

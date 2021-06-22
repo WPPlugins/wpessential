@@ -4,7 +4,7 @@ namespace WPEssential\Plugins\Utility;
 
 final class RegisterAssets
 {
-	public static string $minify;
+	public static $minify;
 
 	public static function constructor ()
 	{
@@ -12,6 +12,15 @@ final class RegisterAssets
 		add_action( 'wp_enqueue_scripts', [ __CLASS__, 'init' ], 0 );
 		add_action( 'admin_enqueue_scripts', [ __CLASS__, 'init' ], 0 );
 		add_action( 'elementor/editor/after_enqueue_scripts', [ __CLASS__, 'init' ], 0 );
+	}
+
+	public static function minify_check ()
+	{
+		if ( defined( 'WP_DEBUG' ) && true === WP_DEBUG || defined( 'WPE_DEBUG' ) && true === WPE_DEBUG ) {
+			return '.';
+		} else {
+			return '.min.';
+		}
 	}
 
 	public static function init ()
@@ -24,6 +33,11 @@ final class RegisterAssets
 	{
 		$minify = self::$minify;
 		$list   = [
+			'bootstrap'                    => [
+				'link' => WPE_URL . "assets/js/bootstrap{$minify}js",
+				'dep'  => [ 'jquery' ],
+				'ver'  => self::ver_check( '4.3.1' ),
+			],
 			'crypt_1'                      => [
 				'link' => WPE_URL . "assets/js/crypt{$minify}js",
 				'dep'  => [ 'jquery' ],
@@ -53,6 +67,11 @@ final class RegisterAssets
 				'link' => WPE_URL . "assets/js/nprogress{$minify}js",
 				'dep'  => [ 'jquery', 'vue' ],
 				'ver'  => self::ver_check( '0.2.0' ),
+			],
+			'owl-carousel'                 => [
+				'link' => WPE_URL . "assets/js/owl.carousel{$minify}js",
+				'dep'  => [ 'jquery' ],
+				'ver'  => self::ver_check( '2.3.4' ),
 			],
 			'perfect-scrollbar'            => [
 				'link' => WPE_URL . "assets/js/perfect-scrollbar{$minify}js",
@@ -84,6 +103,11 @@ final class RegisterAssets
 				'dep'  => [ 'jquery' ],
 				'ver'  => self::ver_check(),
 			],
+			'wpessential-admin'            => [
+				'link' => WPE_URL . "assets/js/wpessential-admin{$minify}js",
+				'dep'  => [ 'jquery' ],
+				'ver'  => self::ver_check(),
+			],
 			'wpessential-elementor-editor' => [
 				'link' => WPE_URL . "assets/js/wpessential-elementor-editor{$minify}js",
 				'dep'  => [ 'jquery' ],
@@ -99,6 +123,15 @@ final class RegisterAssets
 		}
 	}
 
+	public static function ver_check ( $ver = WPE_VERSION )
+	{
+		if ( defined( 'WP_DEBUG' ) && true === WP_DEBUG || defined( 'WPE_DEBUG' ) && true === WPE_DEBUG ) {
+			return time();
+		} else {
+			return $ver;
+		}
+	}
+
 	public static function register_style ()
 	{
 		$minify = self::$minify;
@@ -108,15 +141,20 @@ final class RegisterAssets
 				'dep'  => false,
 				'ver'  => self::ver_check( '5.13.0' ),
 			],
-			'element-ui'                   => [
-				'link' => WPE_URL . "assets/css/element-ui{$minify}css",
-				'dep'  => false,
-				'ver'  => self::ver_check( '2.14.1' ),
-			],
 			'animate'                      => [
 				'link' => WPE_URL . "assets/css/animate{$minify}css",
 				'dep'  => false,
 				'ver'  => self::ver_check( '4.1.1' ),
+			],
+			'bootstrap'                    => [
+				'link' => WPE_URL . "assets/css/bootstrap{$minify}css",
+				'dep'  => false,
+				'ver'  => self::ver_check( '4.3.1' ),
+			],
+			'element-ui'                   => [
+				'link' => WPE_URL . "assets/css/element-ui{$minify}css",
+				'dep'  => false,
+				'ver'  => self::ver_check( '2.14.1' ),
 			],
 			'fancybox'                     => [
 				'link' => WPE_URL . "assets/css/fancybox{$minify}css",
@@ -127,6 +165,11 @@ final class RegisterAssets
 				'link' => WPE_URL . "assets/css/npropress{$minify}css",
 				'dep'  => false,
 				'ver'  => self::ver_check( '0.2.0' ),
+			],
+			'owl-carousel'                 => [
+				'link' => WPE_URL . "assets/css/owl.carousel{$minify}css",
+				'dep'  => false,
+				'ver'  => self::ver_check( '2.3.4' ),
 			],
 			'perfect-scrollbar'            => [
 				'link' => WPE_URL . "assets/css/perfect-scrollbar{$minify}css",
@@ -145,6 +188,11 @@ final class RegisterAssets
 			],
 			'wpessential'                  => [
 				'link' => WPE_URL . "assets/css/wpessential{$minify}css",
+				'dep'  => false,
+				'ver'  => self::ver_check(),
+			],
+			'wpessential-admin'            => [
+				'link' => WPE_URL . "assets/css/wpessential-admin{$minify}css",
 				'dep'  => false,
 				'ver'  => self::ver_check(),
 			],
@@ -176,24 +224,6 @@ final class RegisterAssets
 			foreach ( $list as $k => $v ) {
 				wp_register_style( $k, wpe_array_get( $v, 'link' ), wpe_array_get( $v, 'dep' ), wpe_array_get( $v, 'ver' ), 'all' );
 			}
-		}
-	}
-
-	public static function minify_check ()
-	{
-		if ( defined( 'WP_DEBUG' ) && true === WP_DEBUG || defined( 'WPE_DEBUG' ) && true === WPE_DEBUG ) {
-			return '.';
-		} else {
-			return '.min.';
-		}
-	}
-
-	public static function ver_check ( $ver = WPE_VERSION )
-	{
-		if ( defined( 'WP_DEBUG' ) && true === WP_DEBUG || defined( 'WPE_DEBUG' ) && true === WPE_DEBUG ) {
-			return time();
-		} else {
-			return $ver;
 		}
 	}
 }
