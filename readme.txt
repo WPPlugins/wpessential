@@ -7,7 +7,7 @@ Requires at least: 5.5
 Tested up to: 5.7
 WC requires at least: 4.0
 WC tested up to: 5.0
-Stable tag: 1.0.0.00007
+Stable tag: 1.0.0.00008
 License: GPL v2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -54,6 +54,14 @@ Automatic updates should work smoothly, but we still recommend you back up your 
 
 
 == Changelog ==
+
+= 30/06/2021 1.0.0.00008 =
+- Modify the hooks.
+
+= 23/06/2021 1.0.0.00007 =
+- Add new libraries.
+- Fix PHP errors.
+- Add compatibility with PHP 7.3.
 
 = 18/01/2021 1.0.0.00006 =
 - Fix errors.
