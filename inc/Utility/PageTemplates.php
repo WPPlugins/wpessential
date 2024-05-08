@@ -2,11 +2,17 @@
 
 namespace WPEssential\Plugins\Utility;
 
+if ( ! \defined( 'ABSPATH' ) ) {
+	exit; // Exit if accessed directly.
+}
+
 final class PageTemplates
 {
 	protected static $plugin_slug;
 
-	protected static $templates = [];
+	protected static $templates = [
+		'wpe-wordpress.php' => 'WPE WordPress',
+	];
 
 	public static function constructor ()
 	{
@@ -19,11 +25,7 @@ final class PageTemplates
 		// Add a filter to the template include to determine if the page has our
 		// template assigned and return it's path
 		add_filter( 'template_include', [ __CLASS__, 'view_template' ] );
-
-		// Add your templates to this array.
-		self::$templates = [];
-
-		self::$templates = apply_filters( 'wpe/register/page_attributes/templates', self::$templates );
+		add_filter( 'display_post_states', [ __CLASS__, 'template_status' ], 1000, 2 );
 	}
 
 	/**
@@ -31,13 +33,13 @@ final class PageTemplates
 	 *
 	 * @param mixed $posts_templates
 	 *
-	 * @return void
+	 * @return array
 	 */
 	public static function add_template ( $posts_templates )
 	{
-		$posts_templates = array_merge( $posts_templates, self::$templates );
-
-		return $posts_templates;
+		// Add your templates to this array.
+		self::$templates = apply_filters( 'wpe/register/page_attributes/templates', wp_parse_args( $posts_templates, self::$templates ) );
+		return self::$templates;
 	}
 
 	/**
@@ -45,11 +47,10 @@ final class PageTemplates
 	 *
 	 * @param mixed $template
 	 *
-	 * @return void
+	 * @return string
 	 */
 	public static function view_template ( $template )
 	{
-
 		// Get global post
 		global $post;
 
@@ -63,22 +64,18 @@ final class PageTemplates
 			return $template;
 		}
 
-		$files = apply_filters( 'wpe/register/page_attributes/templates/view', [] );
-		$files = array_filter( $files );
-		if ( $files && is_array( $files ) ) {
+		$files = apply_filters( 'wpe/register/page_attributes/templates/view', [
+			wpe_template_load( 'editor-template/' . get_post_meta( $post->ID, '_wp_page_template', true ) )
+		] );
+
+		if ( ! empty( $files ) ) {
 			foreach ( $files as $file ) {
-				$file = $file . get_post_meta( $post->ID, '_wp_page_template', true );
-				if ( file_exists( $file ) ) {
-					return $file;
-				} else {
-					echo $file;
-				}
+				return $file;
 			}
 		}
 
 		// Return template
 		return $template;
-
 	}
 
 	/**
@@ -90,7 +87,6 @@ final class PageTemplates
 	 */
 	public static function register_templates ( $atts )
 	{
-
 		// Create the key used for the themes cache
 		$cache_key = 'page_templates-' . md5( get_theme_root() . '/' . get_stylesheet() );
 
@@ -115,5 +111,35 @@ final class PageTemplates
 		return $atts;
 
 	}
-}
 
+	/**
+	 * template_status
+	 *
+	 * @param $states
+	 * @param $post
+	 *
+	 * @return array
+	 */
+	public static function template_status ( $states, $post )
+	{
+		$template_list = apply_filters( 'wpe/register/page_attributes/templates/status', [
+			'wpe-wordpress.php' => __( 'WPE WordPress', 'wpessential' ),
+		] );
+
+		if ( ! empty( $template_list ) ) {
+			foreach ( $template_list as $key => $name ) {
+				switch ( get_post_type( $post->ID ) ) {
+					case 'post':
+					case 'page':
+						$check = get_post_meta( $post->ID, '_wp_page_template', true );
+						if ( $check === $key ) {
+							$states[] = $name;
+						}
+						break;
+				}
+			}
+		}
+
+		return $states;
+	}
+}

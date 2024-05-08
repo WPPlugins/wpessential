@@ -2,7 +2,11 @@
 
 namespace WPEssential\Plugins\Builders\WPBakery\Utility;
 
-use WPEssential\Plugins\Fields\Select;
+if ( ! \defined( 'ABSPATH' ) ) {
+	exit; // Exit if accessed directly.
+}
+
+use WPEssential\Plugins\Builders\Fields\Select;
 use WPEssential\Plugins\Helper\GetShortcodeBase;
 use WPEssential\Plugins\Implement\Shortcodes;
 
@@ -29,8 +33,8 @@ abstract class Base
 
 	public function shortcode ()
 	{
-		$this->_register_controls();
-		$this->_register_skins();
+		$this->register_controls();
+		$this->register_skins();
 		$this->skin_controls();
 		$this->controls = apply_filters( "wpe/wpbakery/shortcodes_atts/{$this->get_base_name()}", $this->controls );
 		vc_map(
@@ -50,17 +54,15 @@ abstract class Base
 		);
 	}
 
-	public function _register_controls ()
-	{
-	}
+	public function register_controls () {}
 
 	public function skin_controls ()
 	{
 		$opt            = Select::make( __( 'Skin', 'wpessential' ) )
-								->key( 'style' )
-								->options( $this->skin_opt )
-								->default( '0' )
-								->toArray();
+		                        ->key( 'style' )
+		                        ->options( $this->skin_opt )
+		                        ->default( '0' )
+		                        ->toArray();
 		$this->controls = wp_parse_args( $this->controls, [ $opt ] );
 	}
 
@@ -70,8 +72,9 @@ abstract class Base
 	 * it to the stage.
 	 *
 	 * @param bool $callback
+	 *
 	 * @return Base Element show settings on create.
-	 * @since 1.0.0
+	 * @since  1.0.0
 	 * @access public
 	 * @public
 	 */
@@ -88,8 +91,9 @@ abstract class Base
 	 * edit mode (it allows you to add more functionality to your shortcode in js_composer edit mode)
 	 *
 	 * @param mixed $callback
+	 *
 	 * @return string|array Element admin enqueue js.
-	 * @since 1.0.0
+	 * @since  1.0.0
 	 * @access public
 	 * @public
 	 */
@@ -106,8 +110,9 @@ abstract class Base
 	 * block in js_composer constructor mode
 	 *
 	 * @param mixed $callback
+	 *
 	 * @return string|array Element admin enqueue css.
-	 * @since 1.0.0
+	 * @since  1.0.0
 	 * @access public
 	 * @public
 	 */
@@ -123,8 +128,9 @@ abstract class Base
 	 * Retrieve Set custom backbone.js view controller for this content element.
 	 *
 	 * @param string $callback
+	 *
 	 * @return string Element js view.
-	 * @since 1.0.0
+	 * @since  1.0.0
 	 * @access public
 	 * @public
 	 */

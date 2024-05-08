@@ -1,81 +1,37 @@
 <?php
-if ( ! function_exists( 'wpe_init_filesystem' ) ) {
-	/**
-	 * Initialize the WP_Filesystem.
-	 *
-	 * @static
-	 * @access public
-	 * @return object WP_Filesystem
-	 */
-	function wpe_init_filesystem ()
-	{
-		$credentials = [];
 
-		if ( ! defined( 'FS_METHOD' ) ) {
-			define( 'FS_METHOD', 'direct' );
-		}
-
-		$method = defined( 'FS_METHOD' ) ? FS_METHOD : false;
-
-		if ( 'ftpext' === $method ) {
-			// If defined, set it to that, Else, set to NULL.
-			$credentials[ 'hostname' ] = defined( 'FTP_HOST' ) ? preg_replace( '|\w+://|', '', FTP_HOST ) : null;
-			$credentials[ 'username' ] = defined( 'FTP_USER' ) ? FTP_USER : null;
-			$credentials[ 'password' ] = defined( 'FTP_PASS' ) ? FTP_PASS : null;
-
-			// Set FTP port.
-			if ( strpos( $credentials[ 'hostname' ], ':' ) && null !== $credentials[ 'hostname' ] ) {
-				[ $credentials[ 'hostname' ], $credentials[ 'port' ] ] = explode( ':', $credentials[ 'hostname' ], 2 );
-				if ( ! is_numeric( $credentials[ 'port' ] ) ) {
-					unset( $credentials[ 'port' ] );
-				}
-			} else {
-				unset( $credentials[ 'port' ] );
-			}
-
-			// Set connection type.
-			if ( ( defined( 'FTP_SSL' ) && FTP_SSL ) && 'ftpext' === $method ) {
-				$credentials[ 'connection_type' ] = 'ftps';
-			} elseif ( ! array_filter( $credentials ) ) {
-				$credentials[ 'connection_type' ] = null;
-			} else {
-				$credentials[ 'connection_type' ] = 'ftp';
-			}
-		}
-
-		// The WordPress filesystem.
-		global $wp_filesystem;
-
-		if ( empty( $wp_filesystem ) ) {
-			require_once wp_normalize_path( ABSPATH . '/wp-admin/includes/file.php' );
-			WP_Filesystem( $credentials );
-		}
-
-		return $wp_filesystem;
-	}
+if ( ! \defined( 'ABSPATH' ) ) {
+	exit; // Exit if accessed directly.
 }
 
-if ( ! function_exists( 'wpe_template_load' ) ) {
+if ( ! function_exists( 'wpe_template_path' ) ) {
+	function wpe_template_path ()
+	{
+		return apply_filters( 'wpe/template/path', 'wpessential/' );
+	}
+}
+if ( ! function_exists( 'wpe_template_dir' ) ) {
 	/**
-	 * Retrive|Find the file location in themes and plugins.
+	 * Retrieve|Find the full location in themes and plugins.
 	 *
-	 * @param string $path root path of the file.
+	 * @param string $path root path.
+	 *
 	 * @return string|WP_Error The resource or WP_Error message on failure
 	 */
-	function wpe_template_load ( string $path )
+	function wpe_template_dir ( $path )
 	{
-		$find_in = apply_filters( 'wpe/template/load', get_theme_file_path( $path ) );
-		if ( file_exists( $find_in ) ) {
+		$find_in = apply_filters( 'wpe/template/dir', get_theme_file_path( $path ) );
+		if ( is_dir( $find_in ) ) {
 			return $find_in;
 		}
 
 		$find_in = $path;
-		if ( file_exists( $find_in ) ) {
+		if ( is_dir( $find_in ) ) {
 			return $find_in;
 		}
 
-		$find_in = WPE_DIR . "{$path}";
-		if ( file_exists( $find_in ) ) {
+		$find_in = WPE_DIR . $path;
+		if ( is_dir( $find_in ) ) {
 			return $find_in;
 		}
 
@@ -90,15 +46,67 @@ if ( ! function_exists( 'wpe_template_load' ) ) {
 	}
 }
 
+if ( ! function_exists( 'wpe_template_load' ) ) {
+	/**
+	 * Retrieve|Find the file location in themes and plugins.
+	 *
+	 * @param string $path root path of the file.
+	 *
+	 * @return string|WP_Error The resource or WP_Error message on failure
+	 */
+	function wpe_template_load ( $slug, $name = '', $echo = true )
+	{
+		$slug = str_replace( '.php', '', $slug );
+		$name = str_replace( '.php', '', $name );
+
+		if ( $name ) {
+			$template = locate_template( [
+				"{$slug}-{$name}.php",
+				wpe_template_path() . "{$slug}-{$name}.php",
+			] );
+
+			if ( ! $template ) {
+				$fallback = WPE_DIR . "templates/{$slug}-{$name}.php";
+				$template = file_exists( $fallback ) ? $fallback : '';
+			}
+
+		}
+		else {
+			// If a template file doesn't exist, look in yourtheme/slug.php and yourtheme/wpessential/slug.php.
+			$template = locate_template( [
+				"{$slug}.php",
+				wpe_template_path() . "{$slug}.php",
+			] );
+
+			if ( ! $template ) {
+				$fallback = WPE_DIR . "templates/{$slug}.php";
+				$template = file_exists( $fallback ) ? $fallback : '';
+			}
+		}
+
+		// Allow 3rd party plugins to filter template file from their plugin.
+		$template = apply_filters( 'wpe/template/load', $template, $slug, $name );
+
+		if ( ! $echo ) {
+			return $template;
+		}
+		
+		if ( $template ) {
+			load_template( $template, false );
+		}
+	}
+}
+
 if ( ! function_exists( 'wpe_plugin_template_load' ) ) {
 	/**
-	 * Retrive|Find the file location in plugins.
+	 * Retrieve|Find the file location in plugins.
 	 *
 	 * @param string $path root path of the file.
 	 * @param string $file file name.
+	 *
 	 * @return string|WP_Error The resource or WP_Error message on failure
 	 */
-	function wpe_plugin_template_load ( string $path, string $file )
+	function wpe_plugin_template_load ( $path, $file )
 	{
 		$_file = "templates/{$path}/{$file}";
 
@@ -133,20 +141,41 @@ if ( ! function_exists( 'wpe_plugin_template_load' ) ) {
 	}
 }
 
-if ( ! function_exists( 'wpe_file_data' ) ) {
+if ( ! function_exists( 'wpe_get_data_by_url' ) ) {
 	/**
 	 * Get code from file.
 	 *
-	 * @param string $url URL to retrieve.
-	 * @param array $args Optional. Request arguments. Default empty array.
+	 * @param string $url  URL to retrieve.
+	 * @param array  $args Optional. Request arguments. Default empty array.
+	 *
 	 * @return string|array|WP_Error The data or WP_Error message on failure.
 	 */
-	function wpe_file_data ( string $url, array $args = [] )
+	function wpe_get_data_by_url ( $url, $args = [] )
 	{
 		$file = wp_remote_get( $url, $args );
 		if ( ! is_wp_error( $file ) ) {
-			return wpe_array_get( $file, 'body' );
+			return wp_remote_retrieve_body( $file );
 		}
-		return $file->get_error_message();
+
+		return $file;
+	}
+}
+
+if ( ! function_exists( 'wpe_post_data_by_url' ) ) {
+	/**
+	 * Post code via url.
+	 *
+	 * @param string $url  URL to retrieve.
+	 * @param array  $args Optional. Request arguments. Default empty array.
+	 *
+	 * @return string|array|WP_Error The data or WP_Error message on failure.
+	 */
+	function wpe_post_data_by_url ( $url, $args = [] )
+	{
+		$file = wp_remote_post( $url, $args );
+		if ( ! is_wp_error( $file ) ) {
+			return wp_remote_retrieve_body( $file );
+		}
+		return $file;
 	}
 }

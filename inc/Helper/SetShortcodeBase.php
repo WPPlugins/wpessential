@@ -5,6 +5,10 @@
 
 namespace WPEssential\Plugins\Helper;
 
+if ( ! \defined( 'ABSPATH' ) ) {
+	exit; // Exit if accessed directly.
+}
+
 trait SetShortcodeBase
 {
 	public $atts;
@@ -48,13 +52,13 @@ trait SetShortcodeBase
 	 * Retrieve widget icon.
 	 *
 	 * @return string Widget icon.
-	 * @since 1.0.0
+	 * @since  1.0.0
 	 * @access public
 	 * @public
 	 */
 	public function set_widget_icon ()
 	{
-		return "fab fa-wikipedia-w";
+		return 'fab fa-wikipedia-w';
 	}
 
 	/**
@@ -65,7 +69,7 @@ trait SetShortcodeBase
 	 * Used to determine where to display the widget in the editor.
 	 *
 	 * @return array Widget categories.
-	 * @since 1.0.0
+	 * @since  1.0.0
 	 * @access public
 	 *
 	 */
@@ -82,7 +86,7 @@ trait SetShortcodeBase
 	 * Used to determine where to display the widget in the editor.
 	 *
 	 * @return string Widget category.
-	 * @since 1.0.0
+	 * @since  1.0.0
 	 * @access public
 	 *
 	 */
@@ -97,7 +101,7 @@ trait SetShortcodeBase
 	 *
 	 * @return array Widget keywords.
 	 * @access public
-	 * @since 1.0.0
+	 * @since  1.0.0
 	 * @public
 	 */
 	public function set_keywords ()
@@ -111,7 +115,7 @@ trait SetShortcodeBase
 	 *
 	 * @return array Widget description.
 	 * @access public
-	 * @since 1.0.0
+	 * @since  1.0.0
 	 * @public
 	 */
 	public function set_desc ()
@@ -125,10 +129,23 @@ trait SetShortcodeBase
 	 *
 	 * @return array Widget classes.
 	 * @access public
-	 * @since 1.0.0
+	 * @since  1.0.0
 	 * @public
 	 */
 	public function set_classes ()
+	{
+		return [];
+	}
+
+	/**
+	 * @securitySet widget script dependency
+	 *
+	 * @return array Widget classes.
+	 * @since       1.0.0
+	 * @access      public
+	 *
+	 */
+	public function set_script_depends ()
 	{
 		return [];
 	}
@@ -139,7 +156,7 @@ trait SetShortcodeBase
 	 * Retrieve the list of skings the widget belongs to.
 	 *
 	 * @return void.
-	 * @since 1.0.0
+	 * @since  1.0.0
 	 * @access public
 	 *
 	 */

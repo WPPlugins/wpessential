@@ -4,33 +4,33 @@
 
 namespace Composer\Autoload;
 
-class ComposerStaticInitbd7f64bfa1ebee3e56f0ff8b97d4f4d1
+class ComposerStaticInit1e8cb74d34c3574e4d4f013826ac8bdb
 {
-    public static $prefixLengthsPsr4 = array (
-        'W' => 
-        array (
-            'WPEssential\\Plugins\\' => 20,
-        ),
-    );
+	public static $prefixLengthsPsr4 = [
+		'W' =>
+			[
+				'WPEssential\\Plugins\\' => 20,
+			],
+	];
 
-    public static $prefixDirsPsr4 = array (
-        'WPEssential\\Plugins\\' => 
-        array (
-            0 => __DIR__ . '/../..' . '/inc',
-        ),
-    );
+	public static $prefixDirsPsr4 = [
+		'WPEssential\\Plugins\\' =>
+			[
+				0 => __DIR__ . '/../..' . '/inc',
+			],
+	];
 
-    public static $classMap = array (
-        'Composer\\InstalledVersions' => __DIR__ . '/..' . '/composer/InstalledVersions.php',
-    );
+	public static $classMap = [
+		'Composer\\InstalledVersions' => __DIR__ . '/..' . '/composer/InstalledVersions.php',
+	];
 
-    public static function getInitializer(ClassLoader $loader)
-    {
-        return \Closure::bind(function () use ($loader) {
-            $loader->prefixLengthsPsr4 = ComposerStaticInitbd7f64bfa1ebee3e56f0ff8b97d4f4d1::$prefixLengthsPsr4;
-            $loader->prefixDirsPsr4 = ComposerStaticInitbd7f64bfa1ebee3e56f0ff8b97d4f4d1::$prefixDirsPsr4;
-            $loader->classMap = ComposerStaticInitbd7f64bfa1ebee3e56f0ff8b97d4f4d1::$classMap;
+	public static function getInitializer ( ClassLoader $loader )
+	{
+		return \Closure::bind( function () use ( $loader ) {
+			$loader->prefixLengthsPsr4 = ComposerStaticInit1e8cb74d34c3574e4d4f013826ac8bdb::$prefixLengthsPsr4;
+			$loader->prefixDirsPsr4    = ComposerStaticInit1e8cb74d34c3574e4d4f013826ac8bdb::$prefixDirsPsr4;
+			$loader->classMap          = ComposerStaticInit1e8cb74d34c3574e4d4f013826ac8bdb::$classMap;
 
-        }, null, ClassLoader::class);
-    }
+		}, null, ClassLoader::class );
+	}
 }
