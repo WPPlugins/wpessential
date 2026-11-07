@@ -6,5 +6,5 @@ $vendorDir = dirname(__DIR__);
 $baseDir = dirname($vendorDir);
 
 return array(
-    'WPEssential\\Plugins\\' => array($baseDir . '/inc'),
+    'WPEssential\\' => array($baseDir . '/frameworks'),
 );

@@ -1,42 +1,93 @@
 <?php
-
-if ( ! \defined( 'ABSPATH' ) ) {
-	exit; // Exit if accessed directly.
-}
-
 /**
- * WPEssential
- *
- * @package           wpessential
- * @author            WPEssential
- * @copyright         2021 WPEssential
- * @license           GPL-2.0-or-later
- *
- * @wordpress-plugin
  * Plugin Name: WPEssential
- * Description: WPEssential is a flexible extension of WordPress. It is open-source and themes also page builder solution in WordPress. Create any theme, anywhere and make your way. There is no `PHP`, `CSS`, `HTML` and `Javascript` coding knowledge need.
- * Plugin URI: https://wp.wpessential.org/plugins/wpessential/
+ * Plugin URI: https://wpessential.org
+ * Description: Create custom post types and taxonomies without code. Visual builder for labels, permalinks, REST API, archives, block templates and more.
+ * Version: 3.0.0
+ * Requires at least: 6.9
+ * Requires PHP: 8.2
  * Author: WPEssential
- * Version: 2.0
- * Author URI: https://wpessential.org/
+ * Author URI: https://wpessential.org
+ * License: GPL-3.0-or-later
+ * License URI: https://www.gnu.org/licenses/gpl-3.0.html
  * Text Domain: wpessential
- * Requires PHP: 7.4
- * Requires at least: 6.4
- * WC requires at least: 4.0
- * License: GPL v2 or later
- * License URI: https://www.gnu.org/licenses/gpl-2.0.html
- * Domain Path: /languages
  */
 
-require_once plugin_dir_path( __FILE__ ) . 'constants.php';
-require_once WPE_DIR . 'install.php';
-require_once WPE_DIR . 'uninstall.php';
-require_once WPE_DIR . 'inc/Loader.php';
+declare(strict_types=1);
 
-register_activation_hook( __FILE__, 'wpe_install' );
-register_deactivation_hook( __FILE__, 'wpe_unsintall' );
-WPEssential\Plugins\WpCli\WpCliINit::constructor();
-
-if ( is_admin() && wpe_array_get( $_GET, 'flush_rewrite' ) ) {
-	flush_rewrite_rules();
+if ( ! defined( 'ABSPATH' ) ) {
+	exit;
 }
+
+if ( ! defined( 'WPE_VERSION' ) ) {
+	define( 'WPE_VERSION', '3.0.0' );
+}
+
+if ( ! defined( 'WPE_PLATFORM_API_VERSION' ) ) {
+	define( 'WPE_PLATFORM_API_VERSION', '0.1.0' );
+}
+
+if ( ! defined( 'WPE_PLATFORM_SCHEMA_GENERATION' ) ) {
+	define( 'WPE_PLATFORM_SCHEMA_GENERATION', 1 );
+}
+
+if ( ! defined( 'WPE_AJAX_ACTION' ) ) {
+	define( 'WPE_AJAX_ACTION', 'wpessential_dispatch' );
+}
+
+if ( ! defined( 'WPE_NONCE_ACTION' ) ) {
+	define( 'WPE_NONCE_ACTION', 'wpessential_request' );
+}
+
+if ( ! defined( 'WPE_DEBUG' ) ) {
+	define( 'WPE_DEBUG', false );
+}
+
+$wpessential_compatibility_notice = static function ( string $message ): void {
+	if ( ! function_exists( 'add_action' ) ) {
+		return;
+	}
+
+	add_action(
+		'admin_notices',
+		static function () use ( $message ): void {
+			printf(
+				'<div class="notice notice-error"><p>%s</p></div>',
+				esc_html( $message )
+			);
+		}
+	);
+};
+
+if ( PHP_VERSION_ID < 80200 ) {
+	$wpessential_compatibility_notice( 'WPEssential requires PHP 8.2 or newer.' );
+	return;
+}
+
+if ( function_exists( 'get_bloginfo' ) ) {
+	$wpessential_wordpress_version = (string) get_bloginfo( 'version' );
+	if ( $wpessential_wordpress_version !== '' && version_compare( $wpessential_wordpress_version, '6.9', '<' ) ) {
+		$wpessential_compatibility_notice( 'WPEssential requires WordPress 6.9 or newer.' );
+		return;
+	}
+}
+
+$wpessential_autoload = __DIR__ . '/vendor/autoload.php';
+if ( ! is_readable( $wpessential_autoload ) ) {
+	$wpessential_compatibility_notice( 'WPEssential could not load its Composer autoloader. Reinstall the plugin package.' );
+	return;
+}
+
+require_once $wpessential_autoload;
+
+if ( ! defined( 'WPE_FREE_BOOTSTRAP_READY' ) ) {
+	define( 'WPE_FREE_BOOTSTRAP_READY', true );
+}
+
+add_action(
+	'plugins_loaded',
+	static function (): void {
+		\WPEssential\Bootstrap\Plugin::boot();
+	},
+	-100
+);
