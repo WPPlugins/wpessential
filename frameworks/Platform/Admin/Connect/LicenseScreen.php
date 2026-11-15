@@ -30,7 +30,7 @@ use WP_Error;
 final class LicenseScreen implements AdminScreen {
 
 	public const ACTION = 'wpessential_license';
-	private const OPS   = [ 'connect', 'deactivate', 'refresh', 'login', 'register', 'logout', 'use', 'checkout', 'manage' ];
+	private const OPS   = [ 'connect', 'trial', 'deactivate', 'refresh', 'login', 'register', 'logout', 'use', 'checkout', 'manage' ];
 	private const FLASH = 'wpessential_license_flash_';
 
 	public function __construct( private readonly LicenseService $license, private readonly Account $account ) {}
@@ -79,13 +79,14 @@ final class LicenseScreen implements AdminScreen {
 
 		return match ( $op ) {
 			'connect'    => $done( $this->account->connectSite(), __( 'This site is connected to your subscription.', 'wpessential' ) ),
+			'trial'      => $done( $this->account->startTrial(), __( 'Your 30-day Pro trial has started on this site. Download WPEssential Pro from your account to use it.', 'wpessential' ) ),
 			'deactivate' => $done( $this->license->deactivate(), __( 'This site was disconnected and its slot is free again.', 'wpessential' ) ),
 			'refresh'    => $this->refreshed(),
 			'login'      => $done( $this->account->login( $this->field( 'login' ), (string) wp_unslash( $_POST['password'] ?? '' ) ), __( 'Signed in. This site is connected to your subscription when a slot is available.', 'wpessential' ) ), // phpcs:ignore WordPress.Security.NonceVerification.Missing,WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- passwords are sent as typed.
 			'register'   => $done( $this->account->register( $this->field( 'name' ), sanitize_email( $this->field( 'email' ) ), (string) wp_unslash( $_POST['password'] ?? '' ) ), __( 'Account created and this site connected.', 'wpessential' ) ), // phpcs:ignore WordPress.Security.NonceVerification.Missing,WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- passwords are sent as typed.
 			'logout'     => $done( $this->account->logout(), __( 'Signed out.', 'wpessential' ) ),
 			'use'        => $done( $this->account->useLicense( (int) $this->field( 'license' ) ), __( 'This site now uses that subscription.', 'wpessential' ) ),
-			'checkout'   => $this->account->checkout( sanitize_key( $this->field( 'plan' ) ), (int) $this->field( 'license' ), sanitize_key( $this->field( 'mode' ) ) ?: 'buy' ),
+			'checkout'   => $this->account->checkout( sanitize_key( $this->field( 'plan' ) ), (int) $this->field( 'license' ), sanitize_key( $this->field( 'mode' ) ) ?: 'buy', sanitize_key( $this->field( 'channel' ) ) ),
 			default      => $done( $this->account->licenseAction( (int) $this->field( 'license' ), sanitize_key( $this->field( 'do' ) ) ), __( 'License updated.', 'wpessential' ) ),
 		};
 	}
@@ -186,7 +187,8 @@ final class LicenseScreen implements AdminScreen {
 					OptionGroup::row( __( 'Sites', 'wpessential' ), __( 'Slots used on this subscription.', 'wpessential' ), OptionGroup::readonly( $sites ) ),
 					OptionGroup::row( __( 'Domain', 'wpessential' ), __( 'The domain this slot is tied to.', 'wpessential' ), OptionGroup::readonly( (string) $data['domain'] ) ),
 					OptionGroup::row( __( 'Manage', 'wpessential' ), __( 'Refresh the status, or free this slot for another site.', 'wpessential' ), self::form( 'refresh', self::submit( __( 'Check now', 'wpessential' ), 'ghost', true ), [], 'wpe-ui-inline' ) . self::form( 'deactivate', self::submit( __( 'Disconnect this site', 'wpessential' ), 'secondary', true ), [], 'wpe-ui-inline' ) ),
-				]
+				],
+				$this->trialRows()
 			);
 		}
 
@@ -196,9 +198,23 @@ final class LicenseScreen implements AdminScreen {
 		$rows[] = $this->account->signedIn()
 			? OptionGroup::row( __( 'Connect this site', 'wpessential' ), __( 'Connect this site to one of your subscriptions. WPEssential keeps the one already on this domain, or uses a free site slot.', 'wpessential' ), self::form( 'connect', self::submit( __( 'Connect this site', 'wpessential' ) ), [], 'wpe-ui-inline' ) )
 			: OptionGroup::row( __( 'How it works', 'wpessential' ), __( 'No licence key needed.', 'wpessential' ), OptionGroup::readonly( __( 'Sign in with your WPEssential account. This site is connected to your subscription automatically, no key needed.', 'wpessential' ) ) );
+		$rows   = array_merge( $rows, $this->trialRows() );
 		$rows[] = OptionGroup::row( __( 'Free modules', 'wpessential' ), __( 'What works without an account.', 'wpessential' ), OptionGroup::readonly( __( 'Free modules work without an account. A Premium subscription unlocks every Premium module.', 'wpessential' ) ) );
 
 		return $rows;
+	}
+
+	/**
+	 * "Try Pro" for a signed-in site without Pro, including one connected to a Free plan.
+	 *
+	 * @return list<string>
+	 */
+	private function trialRows(): array {
+		if ( ! $this->account->signedIn() || $this->license->hasPro() ) {
+			return [];
+		}
+
+		return [ OptionGroup::row( __( 'Try Pro', 'wpessential' ), __( 'Every Pro module free for 30 days on this site, once per site. When it ends, Pro becomes read-only and nothing is deleted.', 'wpessential' ), self::form( 'trial', self::submit( __( 'Start 30-day Pro trial', 'wpessential' ), 'secondary' ), [], 'wpe-ui-inline' ) ) ];
 	}
 
 	/** @return list<array{0:string,1:string,2:string,3:list<string>,4?:int}> [ id, title, contract key, rows, visible row count when a form wraps them ] */
@@ -259,6 +275,11 @@ final class LicenseScreen implements AdminScreen {
 					],
 					'wpe-ui-inline'
 				);
+				if ( ( $item['plan_key'] ?? '' ) === 'pro_trial' ) {
+					// A trial never renews: buying a Pro plan upgrades it in place.
+					$manage   = '';
+					$checkout = '';
+				}
 				$rows[]   = OptionGroup::row( (string) ( $item['plan'] ?? '' ), (string) ( $item['mask'] ?? '' ), $here . $manage . $checkout );
 			}
 			$groups[] = [ 'wpe-license-subscriptions', __( 'Subscriptions', 'wpessential' ), 'license.account.subscriptions', $rows ];
@@ -267,8 +288,35 @@ final class LicenseScreen implements AdminScreen {
 		$plans = is_array( $me['plans'] ?? null ) ? $me['plans'] : [];
 		if ( $plans !== [] ) {
 			$rows = [];
+			$international = ! empty( $me['payments']['international'] );
 			foreach ( $plans as $plan ) {
-				$rows[] = OptionGroup::row( (string) ( $plan['name'] ?? $plan['key'] ?? '' ), (string) ( $plan['price'] ?? '' ), self::form( 'checkout', self::submit( __( 'Choose', 'wpessential' ), 'primary', true ), [ 'plan' => (string) ( $plan['key'] ?? '' ) ], 'wpe-ui-inline' ) );
+				$key   = (string) ( $plan['key'] ?? '' );
+				$local = self::form(
+					'checkout',
+					self::submit( __( 'Pay in PKR', 'wpessential' ), 'primary', true ),
+					[
+						'plan'    => $key,
+						'channel' => 'local',
+					],
+					'wpe-ui-inline'
+				);
+				$card  = $international && ! empty( $plan['card_paypal'] )
+					? self::form(
+						'checkout',
+						self::submit( __( 'Card or PayPal (USD)', 'wpessential' ), 'secondary', true ),
+						[
+							'plan'    => $key,
+							'channel' => 'international',
+						],
+						'wpe-ui-inline'
+					)
+					: '';
+				$price = (string) ( $plan['price'] ?? '' );
+				if ( ( $plan['usd_price'] ?? '' ) !== '' ) {
+					/* translators: 1: PKR price, 2: USD price. */
+					$price = sprintf( __( 'PKR %1$s · USD %2$s', 'wpessential' ), $price, (string) $plan['usd_price'] );
+				}
+				$rows[] = OptionGroup::row( (string) ( $plan['name'] ?? $key ), $price, $local . $card );
 			}
 			$groups[] = [ 'wpe-license-plans', __( 'Plans', 'wpessential' ), 'license.account.plans', $rows ];
 		}

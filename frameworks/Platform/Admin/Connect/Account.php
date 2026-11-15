@@ -21,7 +21,11 @@ final class Account {
 	public const OPTION          = 'wpessential_account';
 	public const LICENSE_ACTIONS = [ 'auto_renew_on', 'auto_renew_off', 'cancel', 'deactivate_domain' ];
 
-	public function __construct( private readonly LicenseService $license ) {}
+	private readonly SiteProof $proof;
+
+	public function __construct( private readonly LicenseService $license, ?SiteProof $proof = null ) {
+		$this->proof = $proof ?? new SiteProof();
+	}
 
 	public function api(): string {
 		return untrailingslashit( $this->license->config()['api'] );
@@ -187,9 +191,52 @@ final class Account {
 	 *
 	 * @return array<string,mixed>|WP_Error
 	 */
+	/**
+	 * Start the 30-day Pro trial for this site on the licence server (one per site and per
+	 * account) and activate the trial licence here. Only the Pro add-on reads the result;
+	 * Free features never depend on it.
+	 *
+	 * @return array<string,mixed>|WP_Error
+	 */
+	public function startTrial(): array|WP_Error {
+		$trial = $this->request(
+			'POST',
+			'/account/trial',
+			[
+				'site'  => home_url(),
+				'proof' => $this->proof->issue( time() ),
+			]
+		);
+		if ( $trial instanceof WP_Error ) {
+			return $trial;
+		}
+		$key = is_string( $trial['key'] ?? null ) ? $trial['key'] : '';
+		if ( $key === '' ) {
+			return new WP_Error( 'wpe_trial', __( 'The trial could not be started. Try again in a minute.', 'wpessential' ) );
+		}
+		// Switch keys only once the trial key is active, so a failure keeps the current licence.
+		$previous  = $this->license->isActive() ? $this->license->data()['key'] : '';
+		$activated = $this->license->activate( $key );
+		if ( ! $activated instanceof WP_Error && $previous !== '' && $previous !== $key ) {
+			$this->license->release( $previous );
+		}
+
+		return $activated;
+	}
+
 	public function connectSite(): array|WP_Error {
 		// WPE Server picks and assigns the slot itself (account/connect); older servers do not have it.
-		$connected = $this->request( 'POST', '/account/connect', [ 'site' => home_url() ] );
+		// The server keeps a slot already on this domain, else uses a free paid-Pro slot, else
+		// starts the 30-day trial for a site that never had one, else the Free plan. The proof
+		// lets it check that this request really comes from this site.
+		$connected = $this->request(
+			'POST',
+			'/account/connect',
+			[
+				'site'  => home_url(),
+				'proof' => $this->proof->issue( time() ),
+			]
+		);
 		if ( ! $connected instanceof WP_Error && is_string( $connected['key'] ?? null ) && $connected['key'] !== '' ) {
 			if ( $this->license->isActive() && $this->license->data()['key'] !== $connected['key'] ) {
 				$this->license->deactivate();
@@ -281,7 +328,11 @@ final class Account {
 	}
 
 	/** Checkout URL on wpessential.org for buy / renew / upgrade. */
-	public function checkout( string $plan, int $licenseId = 0, string $mode = 'buy' ): string|WP_Error {
+	/**
+	 * Checkout link. Channel "local" is the licence server's own checkout (PKR: JazzCash,
+	 * EasyPaisa, Bank Alfalah, bank transfer); "international" is Lemon Squeezy (USD: card, PayPal).
+	 */
+	public function checkout( string $plan, int $licenseId = 0, string $mode = 'buy', string $channel = 'local' ): string|WP_Error {
 		$data = $this->request(
 			'POST',
 			'/account/checkout',
@@ -289,6 +340,7 @@ final class Account {
 				'plan'       => $plan,
 				'license_id' => $licenseId,
 				'mode'       => in_array( $mode, [ 'buy', 'renew', 'upgrade' ], true ) ? $mode : 'buy',
+				'channel'    => $channel === 'international' ? 'international' : 'local',
 			]
 		);
 		if ( $data instanceof WP_Error ) {
@@ -299,10 +351,24 @@ final class Account {
 		$host = wp_parse_url( $url, PHP_URL_HOST );
 		$api  = wp_parse_url( $this->api(), PHP_URL_HOST );
 
-		// Only follow checkout links that stay on the account server's own host.
-		return $url !== '' && is_string( $host ) && $host === $api
+		return $url !== '' && self::trustedCheckoutHost( $host, $api, str_starts_with( $url, 'https://' ) )
 			? $url
 			: new WP_Error( 'wpe_checkout', __( 'The checkout link could not be verified.', 'wpessential' ) );
+	}
+
+	/**
+	 * Only follow checkout links on the account server's own host, or Lemon Squeezy's hosted
+	 * checkout over HTTPS.
+	 */
+	public static function trustedCheckoutHost( mixed $host, mixed $api, bool $https ): bool {
+		if ( ! is_string( $host ) || $host === '' ) {
+			return false;
+		}
+		if ( is_string( $api ) && $host === $api ) {
+			return true;
+		}
+
+		return $https && ( $host === 'lemonsqueezy.com' || str_ends_with( $host, '.lemonsqueezy.com' ) );
 	}
 
 	/** @return array<string,mixed>|WP_Error */
