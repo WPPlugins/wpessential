@@ -16,6 +16,42 @@ if ( ! defined( 'ABSPATH' ) ) {
  */
 final class ModuleCatalog {
 
+	/**
+	 * Modules that are not finished for a user yet (docs/AUDIT-2026-11-16-FREE-PRO-MARKET.md):
+	 * "development" has code but is not user-complete (no edit-screen UI or no front-end output yet),
+	 * "soon" has no implementation baseline (Backup, Protector, Media, Connections). Anything not listed is ready.
+	 */
+	public const STAGES = [
+		'custom-fields'     => 'development',
+		'relations'         => 'development',
+		'custom-tables'     => 'development',
+		'status'            => 'development',
+		'query'             => 'development',
+		'dashboard-widgets' => 'development',
+		'listings'          => 'development',
+		'admin-menu'        => 'development',
+		'settings'          => 'development',
+		'roles'             => 'development',
+		'profiles'          => 'development',
+		'membership'        => 'development',
+		'dashboard'         => 'development',
+		'builder-widgets'   => 'development',
+		'forms-workflows'   => 'development',
+		'notifications'     => 'development',
+		'emails'            => 'development',
+		'chat'              => 'development',
+		'cron'              => 'development',
+		'backup'            => 'soon',
+		'media'             => 'soon',
+		'protector'         => 'soon',
+		'connections'       => 'soon',
+	];
+
+	/** Stage of a module: ready, development or soon. */
+	public static function stage( string $id ): string {
+		return self::STAGES[ $id ] ?? 'ready';
+	}
+
 	/** @return array<string,string> */
 	public static function categories(): array {
 		return [
@@ -83,14 +119,14 @@ final class ModuleCatalog {
 			[ 'emails', 'Emails', 'pro', 'automation', 'emails', 'mail', true, null, 'Email templates, delivery log and transport diagnostics.' ],
 			[ 'chat', 'Chat', 'pro', 'automation', 'chat', 'chat', true, null, 'Live chat and conversation inbox for site visitors.' ],
 			[ 'cron', 'Cron Manager', 'pro', 'automation', 'cron', 'clock', true, null, 'Inspect, run and audit scheduled WordPress events.' ],
-			[ 'import-export', 'Import / Export', 'free', 'tools', 'import-export', 'download', false, null, 'Portable export and import of definitions and content.' ],
-			[ 'reset', 'Reset Tools', 'free', 'tools', 'reset', 'refresh', false, null, 'Guarded, previewable reset of selected site data.' ],
-			[ 'rest-api', 'REST API Control', 'free', 'tools', 'rest-api', 'code', false, null, 'REST route exposure, authentication and rate limits.' ],
+			[ 'import-export', 'Import / Export', 'free', 'tools', 'import-export', 'download', true, 'wpessential-import-export', 'Portable export and import of definitions and content.' ],
+			[ 'reset', 'Reset Tools', 'free', 'tools', 'reset', 'refresh', true, 'wpessential-reset', 'Guarded, previewable reset of selected site data.' ],
+			[ 'rest-api', 'REST API Control', 'free', 'tools', 'rest-api', 'code', true, 'wpessential-rest-api', 'REST route exposure, authentication and rate limits.' ],
 			[ 'backup', 'Backup', 'pro', 'tools', 'backup', 'shield', false, null, 'Scheduled backups with remote destinations and verified restore.' ],
 			[ 'media', 'Media Manager', 'pro', 'tools', 'media', 'image', false, null, 'Folders, optimisation, replacement and usage tracking.' ],
 			[ 'protector', 'Site Protector', 'pro', 'tools', 'protector', 'shield', false, null, 'Login hardening, firewall rules and security monitoring.' ],
 			[ 'connections', 'Connections', 'pro', 'tools', 'connections', 'plug', false, null, 'External services and APIs with secure credentials.' ],
-			[ 'ai-connect', 'AI Connect', 'pro', 'ai', 'ai', 'spark', false, 'wpessential-ai', 'Let Claude, Cursor and other MCP clients read and, if you allow it, change WPEssential settings.' ],
+			[ 'ai-connect', 'AI Connect', 'pro', 'ai', 'ai', 'spark', true, 'wpessential-ai', 'Let Claude, Cursor and other MCP clients read and, if you allow it, change WPEssential settings.' ],
 		];
 	}
 }

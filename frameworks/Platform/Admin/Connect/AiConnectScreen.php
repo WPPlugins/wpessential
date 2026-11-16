@@ -32,7 +32,7 @@ final class AiConnectScreen implements AdminScreen {
 	public const ACTION = 'wpessential_ai_connect';
 	private const ONCE  = 'wpessential_ai_once_';
 
-	public function __construct( private readonly AiConnect $connect ) {}
+	public function __construct( private readonly AiConnect $connect, private readonly ?AiActivityLog $log = null ) {}
 
 	public function slug(): string {
 		return Shell::AI_SLUG;
@@ -59,6 +59,10 @@ final class AiConnectScreen implements AdminScreen {
 		$user    = get_current_user_id();
 		$notice  = 'saved';
 
+		if ( $op === 'download' ) {
+			$this->download();
+		}
+
 		switch ( $op ) {
 			case 'power':
 				$this->connect->set( 'enabled', $enabled );
@@ -77,7 +81,7 @@ final class AiConnectScreen implements AdminScreen {
 				if ( $created instanceof WP_Error ) {
 					$notice = 'insecure';
 				} else {
-					set_transient( self::ONCE . $user, [ $client, $created['password'] ], 300 );
+					set_transient( self::ONCE . $user, [ $client, $created['password'], $created['uuid'] ], 300 );
 					$notice = 'connected';
 				}
 				break;
@@ -121,7 +125,7 @@ final class AiConnectScreen implements AdminScreen {
 			'enabled'      => $this->connect->enabled(),
 			'allow_writes' => $this->connect->allowWrites(),
 		];
-		$writes = $settings['enabled']
+		$writes   = $settings['enabled']
 			? Toggle::form( self::ACTION, self::ACTION, $settings['allow_writes'], __( 'Allow AI to change settings', 'wpessential' ), [ 'op' => 'writes' ] )
 			: StatusPill::render( 'off', __( 'Off', 'wpessential' ) );
 		$switches = [
@@ -138,6 +142,11 @@ final class AiConnectScreen implements AdminScreen {
 				. OptionGroup::render( 'wpe-ai-sessions', __( 'Connected clients', 'wpessential' ), 'Essential', 'ai.sessions', $sessions );
 			$nav[]    = [ 'wpe-ai-connect', __( 'Connect a client', 'wpessential' ), count( $connect ) ];
 			$nav[]    = [ 'wpe-ai-sessions', __( 'Connected clients', 'wpessential' ), count( $sessions ) ];
+		}
+		if ( $this->log !== null && $this->log->available() ) {
+			$events  = $this->log->recent();
+			$groups .= OptionGroup::render( 'wpe-ai-log', __( 'Activity log', 'wpessential' ), 'Essential', 'ai.log', [ $this->activity( $events ) ], true, count( $events ) );
+			$nav[]   = [ 'wpe-ai-log', __( 'Activity log', 'wpessential' ), count( $events ) ];
 		}
 		$html .= SectionNav::layout( __( 'AI Connect', 'wpessential' ), [ __( 'AI Connect', 'wpessential' ) => $nav ], $groups );
 
@@ -182,17 +191,32 @@ final class AiConnectScreen implements AdminScreen {
 		$rows = [];
 		$once = get_transient( self::ONCE . $user );
 		delete_transient( self::ONCE . $user );
-		if ( is_array( $once ) && count( $once ) === 2 ) {
-			$login  = function_exists( 'wp_get_current_user' ) ? (string) wp_get_current_user()->user_login : '';
-			$code   = AiConnect::snippet( (string) $once[0], $login, (string) $once[1] );
+		if ( is_array( $once ) && count( $once ) >= 2 ) {
+			$client = (string) $once[0];
+			if ( in_array( $client, AiConnect::LINK_CLIENTS, true ) && isset( $once[2] ) ) {
+				$code = AiConnect::link( $user, (string) $once[2], (string) $once[1] );
+				$help = $client === 'chatgpt'
+					? __( 'In ChatGPT (paid plan, web): Settings → Apps & Connectors → Advanced → turn on Developer mode, then create a connector: paste this link as the MCP server URL and choose "No authentication". The link contains a secret: do not share it.', 'wpessential' )
+					: __( 'In Claude (claude.ai or Claude Desktop): Customize (or Settings) → Connectors → Add custom connector: give it a name, paste this link as the remote MCP server URL and leave the OAuth fields empty. The link contains a secret: do not share it.', 'wpessential' );
+			} else {
+				$login = function_exists( 'wp_get_current_user' ) ? (string) wp_get_current_user()->user_login : '';
+				$code  = AiConnect::snippet( $client, $login, (string) $once[1] );
+				$help  = $client === 'claude-desktop'
+					? __( 'Claude Desktop: Settings → Developer → Edit Config (claude_desktop_config.json), paste this, then restart Claude. Needs Node.js. This contains a password: do not share it.', 'wpessential' )
+					: __( 'This contains a password for your account. Paste it into your client and do not share it.', 'wpessential' );
+			}
 			$rows[] = OptionGroup::row(
-				AiConnect::CLIENTS[ (string) $once[0] ] ?? __( 'Connection details', 'wpessential' ),
-				__( 'This contains a password for your account. Paste it into your client and do not share it.', 'wpessential' ),
+				AiConnect::CLIENTS[ $client ] ?? __( 'Connection details', 'wpessential' ),
+				$help,
 				StatusPill::render( 'waiting', __( 'Shown once', 'wpessential' ) ) . '<pre class="wpe-ui-code" tabindex="0"><code>' . esc_html( $code ) . '</code></pre>'
 			);
 		}
 
-		$rows[] = OptionGroup::row( __( 'Server URL', 'wpessential' ), __( 'Paste this into your client.', 'wpessential' ), OptionGroup::readonly( AiConnect::endpoint() ) );
+		$rows[] = OptionGroup::row(
+			__( 'Claude and ChatGPT (recommended)', 'wpessential' ),
+			__( 'No password to copy. Claude: Customize (or Settings) → Connectors → Add custom connector, paste this URL, leave the OAuth fields empty, then Connect. ChatGPT (paid plan, web): Settings → Apps & Connectors → Advanced → Developer mode, create a connector with this URL and OAuth. Then click Allow on this site.', 'wpessential' ),
+			OptionGroup::readonly( AiConnect::endpoint() )
+		);
 		if ( ! AiConnect::secure() ) {
 			$rows[] = OptionGroup::row( __( 'HTTPS and app passwords', 'wpessential' ), '', Notice::render( 'warning', __( 'AI Connect needs HTTPS and WordPress Application Passwords on this site.', 'wpessential' ) ) );
 			return $rows;
@@ -204,7 +228,7 @@ final class AiConnectScreen implements AdminScreen {
 		}
 		$rows[] = self::form(
 			'connect',
-			OptionGroup::row( __( 'Client', 'wpessential' ), __( 'The app you are connecting.', 'wpessential' ), '<label class="screen-reader-text" for="wpe-ai-client">' . esc_html__( 'Client', 'wpessential' ) . '</label><select id="wpe-ai-client" name="client">' . $options . '</select>' )
+			OptionGroup::row( __( 'Client', 'wpessential' ), __( 'For clients that need a password or a secret link (Claude Desktop config, Cursor, VS Code, Gemini CLI), or if OAuth is blocked on your host.', 'wpessential' ), '<label class="screen-reader-text" for="wpe-ai-client">' . esc_html__( 'Client', 'wpessential' ) . '</label><select id="wpe-ai-client" name="client">' . $options . '</select>' )
 			. OptionGroup::row( __( 'Create connection', 'wpessential' ), __( 'Makes an application password for this client.', 'wpessential' ), '<button type="submit" class="' . esc_attr( Button::classes( 'primary' ) ) . '">' . esc_html__( 'Create connection', 'wpessential' ) . '</button>' ),
 			[],
 			'wpe-ui-form'
@@ -231,5 +255,63 @@ final class AiConnectScreen implements AdminScreen {
 		}
 
 		return $rows;
+	}
+
+	/** Sends the AI activity log as a CSV download and stops. */
+	private function download(): void {
+		$csv = $this->log !== null ? $this->log->csv() : '';
+		nocache_headers();
+		header( 'Content-Type: text/csv; charset=utf-8' );
+		header( 'Content-Disposition: attachment; filename="wpessential-ai-activity-' . gmdate( 'Y-m-d' ) . '.csv"' );
+		echo $csv; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- CSV download, cells neutralised by AiActivityLog::csv().
+		exit;
+	}
+
+	/** @param list<array{id:string,time:string,tool:string,outcome:string,user_id:int,user:string,client:string,reason:string,details:array<string|int,mixed>}> $events */
+	private function activity( array $events ): string {
+		$intro = '<p class="wpe-ui-muted">' . esc_html(
+			sprintf(
+				/* translators: %d: number of events shown. */
+				__( 'Every tool call an AI client made on this site, newest first. The latest %d are shown here; the download has up to 5,000.', 'wpessential' ),
+				AiActivityLog::PAGE_SIZE
+			)
+		) . '</p>';
+		$download = self::form( 'download', '<button type="submit" class="' . esc_attr( Button::classes( 'secondary', true ) ) . '">' . Icon::render( 'download', 14 ) . ' ' . esc_html__( 'Download CSV', 'wpessential' ) . '</button>' );
+		$html     = '<div class="wpe-ui-option"><div class="wpe-ui-option__copy">' . $intro . '</div><div class="wpe-ui-option__meta">' . $download . '</div></div>';
+
+		if ( $events === [] ) {
+			return $html . OptionGroup::row( __( 'No AI activity yet.', 'wpessential' ), __( 'Calls appear here once a connected client uses a tool.', 'wpessential' ), '' );
+		}
+
+		$tones = [
+			'success' => [ 'running', __( 'Success', 'wpessential' ) ],
+			'denied'  => [ 'locked', __( 'Denied', 'wpessential' ) ],
+			'failed'  => [ 'waiting', __( 'Failed', 'wpessential' ) ],
+		];
+		$html .= '<div class="wpe-ui-table-wrap"><table class="widefat striped" aria-label="' . esc_attr__( 'AI activity log', 'wpessential' ) . '"><thead><tr>';
+		foreach ( [ __( 'Time', 'wpessential' ), __( 'Tool', 'wpessential' ), __( 'User', 'wpessential' ), __( 'Client', 'wpessential' ), __( 'Result', 'wpessential' ), __( 'Details', 'wpessential' ) ] as $heading ) {
+			$html .= '<th scope="col">' . esc_html( $heading ) . '</th>';
+		}
+		$html .= '</tr></thead><tbody>';
+		foreach ( $events as $event ) {
+			$time    = strtotime( $event['time'] . ' UTC' );
+			$when    = $time !== false ? wp_date( get_option( 'date_format' ) . ' ' . get_option( 'time_format' ), $time ) : $event['time'];
+			$tone    = $tones[ $event['outcome'] ] ?? [ 'off', $event['outcome'] ];
+			$details = [
+				__( 'Event ID', 'wpessential' )   => $event['id'],
+				__( 'Time (UTC)', 'wpessential' ) => $event['time'],
+				__( 'Reason', 'wpessential' )     => $event['reason'] !== '' ? $event['reason'] : '—',
+				__( 'Data', 'wpessential' )       => (string) wp_json_encode( $event['details'], JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE ),
+			];
+			$panel   = '';
+			foreach ( $details as $label => $value ) {
+				$panel .= '<dt>' . esc_html( (string) $label ) . '</dt><dd>' . ( $label === __( 'Data', 'wpessential' ) ? '<pre class="wpe-ui-code">' . esc_html( $value ) . '</pre>' : esc_html( $value ) ) . '</dd>';
+			}
+			$html .= '<tr><td>' . esc_html( (string) $when ) . '</td><td><code>' . esc_html( $event['tool'] ) . '</code></td><td>' . esc_html( $event['user'] !== '' ? $event['user'] : '#' . $event['user_id'] ) . '</td><td>' . esc_html( $event['client'] !== '' ? $event['client'] : '—' ) . '</td>';
+			$html .= '<td>' . StatusPill::render( $tone[0], $tone[1] ) . '</td>';
+			$html .= '<td><details class="wpe-ui-log-details"><summary class="' . esc_attr( Button::classes( 'ghost', true ) ) . '">' . esc_html__( 'Details', 'wpessential' ) . '</summary><dl>' . $panel . '</dl></details></td></tr>';
+		}
+
+		return $html . '</tbody></table></div>';
 	}
 }
