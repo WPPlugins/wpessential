@@ -443,6 +443,13 @@ class Kit {
 		wp_register_script( 'wpessential-kit-motion', self::url( 'kit/motion.js' ), array(), self::$version, true );
 		wp_register_script( 'wpessential-kit-motion-layout', self::url( 'kit/motion-layout.js' ), array(), self::$version, true );
 		wp_register_style( 'wpessential-kit-common', self::url( 'kit/common.css' ), array(), self::$version );
+		// Elementor-only elements need their front-end assets too; blocks register theirs below.
+		foreach ( self::enabled_defs( 'elementor' ) as $name => $def ) {
+			wp_register_style( 'wpessential-kit-' . $name, $def['url'] . '/style.css', array( 'wpessential-kit-common' ), self::$version );
+			if ( file_exists( $def['dir'] . '/script.js' ) ) {
+				wp_register_script( 'wpessential-kit-' . $name, $def['url'] . '/script.js', array(), self::$version, true );
+			}
+		}
 		$editor = array();
 		foreach ( self::enabled_defs( 'gutenberg' ) as $name => $def ) {
 			$handle = 'wpessential-kit-' . $name;
@@ -485,10 +492,14 @@ class Kit {
 					},
 				)
 			);
+			$editor_attrs = self::attributes( $def );
+			if ( ! empty( $def['innerBlocks'] ) ) {
+				unset( $editor_attrs['content'] ); // Elementor-only fallback; the block editor uses inner blocks.
+			}
 			$editor[ $name ] = array_merge(
-				array_intersect_key( $def, array_flip( array( 'name', 'title', 'icon' ) ) ),
+				array_intersect_key( $def, array_flip( array( 'name', 'title', 'icon', 'innerBlocks' ) ) ),
 				array(
-					'attributes' => self::attributes( $def ),
+					'attributes' => $editor_attrs,
 					'groups'     => self::groups( $def ),
 					'panels'     => ( $def['panels'] ?? array( 'content' => __( 'Content', 'wpessential' ) ) ) + array( 'advanced' => __( 'Layout & effects', 'wpessential' ) ),
 				)

@@ -44,6 +44,7 @@ final class TaxonomyAdminController {
 		private readonly TaxonomyObjectTypeCatalog $objectTypes,
 		private readonly TaxonomyRuntimeProviderRegistry $runtimeProviders,
 		private readonly string $ajaxAction,
+		private readonly ?ExistingTaxonomyOverrides $existing = null,
 	) {
 		if ( trim( $this->ajaxAction ) === '' ) {
 			throw new InvalidArgumentException( 'Taxonomy admin AJAX action cannot be blank.' );
@@ -191,6 +192,7 @@ final class TaxonomyAdminController {
 		echo '<div id="wpessential-taxonomy-notice" class="notice inline wpessential-cpt-notice" role="status" aria-live="polite" hidden><p></p></div>';
 		echo '<div class="wpe-ui-builder__layout wpe-ui-builder__layout--' . esc_attr( $view ) . '">';
 		if ( $view === 'list' ) {
+			$this->existing?->renderPage();
 			$this->renderDefinitions( $definitions );
 		} else {
 			$this->renderEditor( $objectTypes );
@@ -471,16 +473,31 @@ final class TaxonomyAdminController {
 		echo '<section class="wpessential-cpt-panel wpe-ui-panel wpe-ui-panel--flush wpe-ui-builder__list" aria-labelledby="wpessential-taxonomy-list-title">';
 		echo '<div class="wpessential-cpt-list-heading wpe-ui-panel__head"><span class="wpe-ui-icon">' . Icon::render( 'layers', 20 ) . '</span><h2 id="wpessential-taxonomy-list-title">' . esc_html__( 'Saved taxonomies', 'wpessential' ) . '</h2>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- toolkit components escape their own output.
 		echo Button::button( __( 'Refresh', 'wpessential' ), 'ghost', [ 'id' => 'wpessential-taxonomy-refresh' ], true, 'refresh' ) . '</div>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- toolkit components escape their own output.
-		echo '<table class="widefat striped" id="wpessential-taxonomy-table" aria-label="' . esc_attr__( 'Saved taxonomies', 'wpessential' ) . '">';
-		echo '<thead><tr><th scope="col">' . esc_html__( 'Name', 'wpessential' ) . '</th><th scope="col">' . esc_html__( 'Key', 'wpessential' ) . '</th><th scope="col">' . esc_html__( 'Object types', 'wpessential' ) . '</th><th scope="col">' . esc_html__( 'Status', 'wpessential' ) . '</th><th scope="col">' . esc_html__( 'Revision', 'wpessential' ) . '</th><th scope="col">' . esc_html__( 'Runtime health', 'wpessential' ) . '</th><th scope="col">' . esc_html__( 'Dependencies', 'wpessential' ) . '</th><th scope="col">' . esc_html__( 'Actions', 'wpessential' ) . '</th></tr></thead>';
+		echo '<table class="widefat striped" id="wpessential-taxonomy-table" aria-label="' . esc_attr__( 'Saved taxonomies', 'wpessential' ) . '" data-wpessential-post-type-labels="' . esc_attr( (string) wp_json_encode( self::postTypeLabels() ) ) . '">';
+		echo '<thead><tr><th scope="col">' . esc_html__( 'Name', 'wpessential' ) . '</th><th scope="col">' . esc_html__( 'Key', 'wpessential' ) . '</th><th scope="col">' . esc_html__( 'Post types', 'wpessential' ) . '</th><th scope="col">' . esc_html__( 'Status', 'wpessential' ) . '</th><th scope="col">' . esc_html__( 'Revision', 'wpessential' ) . '</th><th scope="col">' . esc_html__( 'Runtime health', 'wpessential' ) . '</th><th scope="col">' . esc_html__( 'Dependencies', 'wpessential' ) . '</th><th scope="col">' . esc_html__( 'Actions', 'wpessential' ) . '</th></tr></thead>';
 		echo '<tbody id="wpessential-taxonomy-rows">';
 		foreach ( $definitions as $definition ) {
 			$this->renderDefinitionRow( $definition );
 		}
+		// WordPress, theme and plugin ones sit in the same table, locked against deletion.
+		$this->existing?->renderRows( array_values( array_filter( array_map( static fn ( array $definition ): mixed => $definition['payload']['taxonomy_key'] ?? null, $definitions ), 'is_string' ) ) );
 		if ( $definitions === [] ) {
 			echo '<tr data-wpessential-taxonomy-empty><td colspan="8">' . esc_html__( 'No taxonomies have been created yet.', 'wpessential' ) . '</td></tr>';
 		}
 		echo '</tbody></table></section>';
+	}
+
+	/** @return array<string,string> Post type key => label. */
+	private static function postTypeLabels(): array {
+		static $labels = null;
+		if ( $labels === null ) {
+			$labels = [];
+			foreach ( function_exists( 'get_post_types' ) ? get_post_types( [], 'objects' ) : [] as $key => $type ) {
+				$labels[ (string) $key ] = $type->label;
+			}
+		}
+
+		return $labels;
 	}
 
 	/** @param array<string,mixed> $definition */
@@ -490,7 +507,7 @@ final class TaxonomyAdminController {
 		$name            = is_string( $payload['name'] ?? null ) ? $payload['name'] : '';
 		$key             = is_string( $payload['taxonomy_key'] ?? null ) ? $payload['taxonomy_key'] : '';
 		$objectTypes     = is_array( $payload['object_types'] ?? null )
-			? implode( ', ', array_filter( $payload['object_types'], 'is_string' ) )
+			? implode( ', ', array_map( static fn ( string $type ): string => self::postTypeLabels()[ $type ] ?? $type, array_filter( $payload['object_types'], 'is_string' ) ) )
 			: '';
 		$status          = is_string( $definition['status'] ?? null ) ? $definition['status'] : '';
 		$revision        = is_int( $definition['revision'] ?? null ) ? $definition['revision'] : 0;
