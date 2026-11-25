@@ -102,7 +102,14 @@ class Importer {
 		if ( ! empty( $demo['locked'] ) ) {
 			return new \WP_Error( 'wpe_license', __( 'This is a Pro demo. Activate your license on the License tab to import it.', 'wpessential' ) );
 		}
+		if ( 'bundled' !== ( $demo['source'] ?? '' ) && 'licensed' === ( $demo['builders'][ $builder ]['package'] ?? '' ) ) {
+			$url = Demos::packageUrl( $demo['id'], $builder );
+			if ( is_wp_error( $url ) ) {
+				return new \WP_Error( 'wpe_license', __( 'Pro demos download from wpessential.org with an activated licence key. Activate your key on the License screen, then import again. Nothing on your site was changed.', 'wpessential' ) );
+			}
+		}
 
+		delete_option( Rest::AUTOSTART );
 		$skip = array_map( 'sanitize_key', (array) ( $options['skip'] ?? array() ) );
 		unset( $options['skip'] );
 		$options = wp_parse_args(
@@ -119,11 +126,11 @@ class Importer {
 
 		$options['skip'] = $skip;
 
-		$keys = array( 'preflight' );
+		// Package first: a licence or download failure must stop the import before the previous demo is removed.
+		$keys = array( 'preflight', 'package' );
 		if ( $options['reset'] && self::imported() ) {
 			$keys[] = 'cleanup';
 		}
-		$keys[] = 'package';
 		if ( $options['plugins'] ) {
 			$keys[] = 'plugins';
 		}
@@ -645,7 +652,7 @@ class Importer {
 		$demo = Demos::get( $this->job['demo'] );
 		$dir  = Demos::package_dir( $demo, $this->job['builder'] );
 		if ( is_wp_error( $dir ) ) {
-			$hint = 'bundled' === $demo['source'] ? __( 'Upload a fresh copy of the theme, then press Resume.', 'wpessential' ) : __( 'Check your internet connection and press Resume.', 'wpessential' );
+			$hint = 'wpe_license' === $dir->get_error_code() ? __( 'Activate your licence key on the License screen, then press Resume.', 'wpessential' ) : ( 'bundled' === $demo['source'] ? __( 'Upload a fresh copy of the theme, then press Resume.', 'wpessential' ) : __( 'Check your internet connection and press Resume.', 'wpessential' ) );
 			return new \WP_Error( $dir->get_error_code(), $dir->get_error_message(), $hint );
 		}
 		$this->job['dir'] = $dir;
