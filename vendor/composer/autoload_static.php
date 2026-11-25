@@ -11,14 +11,14 @@ class ComposerStaticInitc09c5bd5680ec1e47731b010c3ed6c3e
     );
 
     public static $prefixLengthsPsr4 = array (
-        'W' =>
+        'W' => 
         array (
             'WPEssential\\' => 12,
         ),
     );
 
     public static $prefixDirsPsr4 = array (
-        'WPEssential\\' =>
+        'WPEssential\\' => 
         array (
             0 => __DIR__ . '/../..' . '/frameworks',
         ),
@@ -106,8 +106,10 @@ class ComposerStaticInitc09c5bd5680ec1e47731b010c3ed6c3e
         'WPEssential\\Platform\\Admin\\Connect\\License\\Edd' => __DIR__ . '/../..' . '/frameworks/Platform/Admin/Connect/License/Edd.php',
         'WPEssential\\Platform\\Admin\\Connect\\License\\Woo' => __DIR__ . '/../..' . '/frameworks/Platform/Admin/Connect/License/Woo.php',
         'WPEssential\\Platform\\Admin\\Connect\\McpServer' => __DIR__ . '/../..' . '/frameworks/Platform/Admin/Connect/McpServer.php',
+        'WPEssential\\Platform\\Admin\\Connect\\Mcp\\BuilderTools' => __DIR__ . '/../..' . '/frameworks/Platform/Admin/Connect/Mcp/BuilderTools.php',
         'WPEssential\\Platform\\Admin\\Connect\\Mcp\\CallbackAbilityHandler' => __DIR__ . '/../..' . '/frameworks/Platform/Admin/Connect/Mcp/CallbackAbilityHandler.php',
         'WPEssential\\Platform\\Admin\\Connect\\Mcp\\SettingsAbilities' => __DIR__ . '/../..' . '/frameworks/Platform/Admin/Connect/Mcp/SettingsAbilities.php',
+        'WPEssential\\Platform\\Admin\\Connect\\Mcp\\SiteTools' => __DIR__ . '/../..' . '/frameworks/Platform/Admin/Connect/Mcp/SiteTools.php',
         'WPEssential\\Platform\\Admin\\Connect\\SiteProof' => __DIR__ . '/../..' . '/frameworks/Platform/Admin/Connect/SiteProof.php',
         'WPEssential\\Platform\\Admin\\Core\\AdminScreen' => __DIR__ . '/../..' . '/frameworks/Platform/Admin/Core/AdminScreen.php',
         'WPEssential\\Platform\\Admin\\Core\\AiSwitchAjaxHandler' => __DIR__ . '/../..' . '/frameworks/Platform/Admin/Core/AiSwitchAjaxHandler.php',
