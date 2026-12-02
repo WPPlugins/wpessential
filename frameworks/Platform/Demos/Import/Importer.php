@@ -50,8 +50,9 @@ class Importer {
 			'cleanup'   => __( 'Removing the previous demo', 'wpessential' ),
 			'package'   => __( 'Preparing the demo package', 'wpessential' ),
 			'plugins'   => __( 'Installing plugins', 'wpessential' ),
-			'media'     => __( 'Importing images', 'wpessential' ),
-			'terms'     => __( 'Creating categories', 'wpessential' ),
+			'media'       => __( 'Importing images', 'wpessential' ),
+			'definitions' => __( 'Creating post types and fields', 'wpessential' ),
+			'terms'       => __( 'Creating categories', 'wpessential' ),
 			'forms'     => __( 'Creating forms', 'wpessential' ),
 			'content'   => __( 'Building pages and posts', 'wpessential' ),
 			'products'  => __( 'Adding products', 'wpessential' ),
@@ -138,7 +139,7 @@ class Importer {
 			if ( $options['media'] ) {
 				$keys[] = 'media';
 			}
-			array_push( $keys, 'terms', 'forms', 'content' );
+			array_push( $keys, 'definitions', 'terms', 'forms', 'content' );
 			if ( $options['products'] ) {
 				$keys[] = 'products';
 			}
@@ -874,6 +875,10 @@ class Importer {
 		if ( ! empty( $item['elementor'] ) ) {
 			$this->elementor_meta( $id, $item );
 		}
+		if ( ! empty( $item['sticky'] ) && 'post' === get_post_type( $id ) ) {
+			$this->track( 'option', 'sticky_posts' );
+			stick_post( $id );
+		}
 		$labels = array(
 			'post'            => __( 'post', 'wpessential' ),
 			'page'            => __( 'page', 'wpessential' ),
@@ -1053,6 +1058,18 @@ class Importer {
 			);
 		}
 		$id = $product->save();
+		// Terms in other product taxonomies (e.g. a niche taxonomy from the demo's definitions).
+		foreach ( (array) ( $item['terms'] ?? array() ) as $taxonomy => $keys ) {
+			$ids = array();
+			foreach ( (array) $keys as $key ) {
+				if ( isset( $map['terms'][ $key ] ) ) {
+					$ids[] = (int) $map['terms'][ $key ][0];
+				}
+			}
+			if ( $ids && $id ) {
+				wp_set_object_terms( $id, $ids, sanitize_key( $taxonomy ) );
+			}
+		}
 		if ( ! $id ) {
 			/* translators: %s: product. */
 			$this->log( 'error', sprintf( __( 'Product "%s" could not be saved.', 'wpessential' ), $item['name'] ) );
@@ -1147,6 +1164,122 @@ class Importer {
 	}
 
 	/**
+	 * One post type, taxonomy or field group, saved and published through the plugin's own
+	 * Abilities (wpessential/cpt, wpessential/taxonomy, wpessential/fields), so it shows and stays
+	 * editable in the plugin's screens. Field groups need WPEssential Pro and are skipped without it.
+	 *
+	 * @param int $i Index.
+	 * @return null
+	 */
+	private function step_definitions( $i ) {
+		$item  = (array) $this->content()['definitions'][ $i ];
+		$kind  = (string) ( $item['kind'] ?? '' );
+		$map   = array(
+			'cpt'      => array( 'wpessential/cpt/save', 'wpessential/cpt/status', 'post_type_key' ),
+			'taxonomy' => array( 'wpessential/taxonomy/save', 'wpessential/taxonomy/status', 'taxonomy_key' ),
+			'fields'   => array( 'wpessential/fields/save-group', 'wpessential/fields/status-group', 'group_key' ),
+		);
+		$kernel = function_exists( 'wpessential_kernel' ) ? wpessential_kernel() : null;
+		$name   = (string) ( $item['payload'][ $map[ $kind ][2] ?? '' ] ?? $kind );
+		if ( ! isset( $map[ $kind ] ) || ! $kernel || ! $kernel->services()->has( 'platform.abilities' ) ) {
+			return null;
+		}
+		$abilities = $kernel->services()->get( 'platform.abilities' );
+		$context   = $kernel->services()->get( 'platform.abilities.contexts' )->current();
+		if ( null === $abilities->descriptor( $map[ $kind ][0] ) ) {
+			/* translators: %s: definition key. */
+			$this->log( 'warning', sprintf( __( '"%s" needs WPEssential Pro and was skipped.', 'wpessential' ), $name ) );
+			return null;
+		}
+		try {
+			$saved = $abilities->execute( $map[ $kind ][0], array( 'payload' => (array) $item['payload'] ), $context )['definition'];
+			$saved = $abilities->execute(
+				$map[ $kind ][1],
+				array(
+					'id'                => $saved['id'],
+					'expected_revision' => $saved['revision'],
+					'status'            => 'published',
+				),
+				$context
+			)['definition'];
+			$this->track( 'definitions', array( $kind, (string) $saved['id'] ) );
+			// The module registers it on the next request; terms and posts are written in this one.
+			$payload = (array) $item['payload'];
+			if ( 'cpt' === $kind && ! post_type_exists( $name ) ) {
+				register_post_type(
+					$name,
+					array(
+						'public' => true,
+						'label'  => (string) ( $payload['name'] ?? $name ),
+					)
+				);
+			} elseif ( 'taxonomy' === $kind && ! taxonomy_exists( $name ) ) {
+				register_taxonomy(
+					$name,
+					(array) ( $payload['object_types'] ?? array( 'post' ) ),
+					array(
+						'public' => true,
+						'label'  => (string) ( $payload['name'] ?? $name ),
+					)
+				);
+			}
+			/* translators: %s: definition key. */
+			$this->log( 'info', sprintf( __( 'Created "%s".', 'wpessential' ), $name ) );
+		} catch ( \Throwable $e ) {
+			/* translators: 1: definition key, 2: error. */
+			$this->log( 'warning', sprintf( __( '"%1$s" was not created: %2$s', 'wpessential' ), $name, $e->getMessage() ) );
+		}
+		return null;
+	}
+
+	/**
+	 * Trash, then delete, the post types, taxonomies and field groups a demo created.
+	 *
+	 * @param array $items [kind, id] pairs.
+	 */
+	private static function remove_definitions( array $items ) {
+		$kernel = function_exists( 'wpessential_kernel' ) ? wpessential_kernel() : null;
+		if ( ! $items || ! $kernel || ! $kernel->services()->has( 'platform.abilities' ) ) {
+			return;
+		}
+		$abilities = $kernel->services()->get( 'platform.abilities' );
+		$context   = $kernel->services()->get( 'platform.abilities.contexts' )->current();
+		$prefix    = array(
+			'cpt'      => array( 'wpessential/cpt/get', 'wpessential/cpt/trash', 'wpessential/cpt/delete' ),
+			'taxonomy' => array( 'wpessential/taxonomy/get', 'wpessential/taxonomy/trash', 'wpessential/taxonomy/delete' ),
+			'fields'   => array( 'wpessential/fields/get-group', 'wpessential/fields/lifecycle-group', 'wpessential/fields/lifecycle-group' ),
+		);
+		foreach ( array_reverse( $items ) as $item ) {
+			$names = $prefix[ $item[0] ] ?? null;
+			if ( ! $names ) {
+				continue;
+			}
+			try {
+				$fields = 'fields' === $item[0];
+				$def    = $abilities->execute( $names[0], array( 'id' => $item[1] ), $context )['definition'];
+				$def    = $abilities->execute(
+					$names[1],
+					array(
+						'id'                => $item[1],
+						'expected_revision' => $def['revision'],
+					) + ( $fields ? array( 'action' => 'trash' ) : array() ),
+					$context
+				)['definition'];
+				$abilities->execute(
+					$names[2],
+					array(
+						'id'                => $item[1],
+						'expected_revision' => $def['revision'],
+					) + ( $fields ? array( 'action' => 'delete' ) : array() ),
+					$context
+				);
+			} catch ( \Throwable $e ) {
+				continue; // Already removed or edited by the owner: keep it.
+			}
+		}
+	}
+
+	/**
 	 * One menu.
 	 *
 	 * @param int $i Index.
@@ -1156,22 +1289,21 @@ class Importer {
 		$menu  = $this->content()['menus'][ $i ];
 		$items = array();
 		foreach ( (array) $menu['items'] as $item ) {
-			$items[] = $this->menu_target( $item );
+			$target             = $this->menu_target( $item );
+			$target['children'] = array_map( array( $this, 'menu_target' ), (array) ( $item['children'] ?? array() ) );
+			$items[]            = $target;
 		}
 
 		// Block themes: a wp_navigation post (the header navigation falls back to the newest one).
 		$blocks = '';
 		foreach ( $items as $item ) {
-			$attrs   = array(
-				'label' => $item['title'],
-				'url'   => $item['url'],
-			);
-			$attrs  += $item['id'] ? array(
-				'type' => $item['object'],
-				'id'   => $item['id'],
-				'kind' => 'post-type',
-			) : array( 'kind' => 'custom' );
-			$blocks .= '<!-- wp:navigation-link ' . wp_json_encode( $attrs ) . ' /-->';
+			$inner = '';
+			foreach ( $item['children'] as $child ) {
+				$inner .= '<!-- wp:navigation-link ' . wp_json_encode( self::nav_attrs( $child ) ) . ' /-->';
+			}
+			$blocks .= '' === $inner
+				? '<!-- wp:navigation-link ' . wp_json_encode( self::nav_attrs( $item ) ) . ' /-->'
+				: '<!-- wp:navigation-submenu ' . wp_json_encode( self::nav_attrs( $item ) ) . ' -->' . $inner . '<!-- /wp:navigation-submenu -->';
 		}
 		$nav = wp_insert_post(
 			wp_slash(
@@ -1194,18 +1326,10 @@ class Importer {
 		if ( ! is_wp_error( $menu_id ) ) {
 			$this->track( 'terms', array( $menu_id, 'nav_menu' ) );
 			foreach ( $items as $item ) {
-				wp_update_nav_menu_item(
-					$menu_id,
-					0,
-					array(
-						'menu-item-title'     => $item['title'],
-						'menu-item-url'       => $item['url'],
-						'menu-item-object'    => $item['id'] ? $item['object'] : 'custom',
-						'menu-item-object-id' => $item['id'],
-						'menu-item-type'      => $item['id'] ? 'post_type' : 'custom',
-						'menu-item-status'    => 'publish',
-					)
-				);
+				$parent = wp_update_nav_menu_item( $menu_id, 0, self::nav_item( $item ) );
+				foreach ( $item['children'] as $child ) {
+					wp_update_nav_menu_item( $menu_id, 0, self::nav_item( $child ) + array( 'menu-item-parent-id' => is_wp_error( $parent ) ? 0 : (int) $parent ) );
+				}
 			}
 			if ( ! empty( $menu['location'] ) && array_key_exists( $menu['location'], get_registered_nav_menus() ) ) {
 				$this->track( 'option', 'theme_mods_' . get_option( 'stylesheet' ) );
@@ -1217,6 +1341,41 @@ class Importer {
 		/* translators: 1: menu, 2: count. */
 		$this->log( 'info', sprintf( __( 'Created menu "%1$s" with %2$d links.', 'wpessential' ), $menu['name'], count( $items ) ) );
 		return null;
+	}
+
+	/**
+	 * Navigation block attributes for a resolved menu entry.
+	 *
+	 * @param array $item Resolved entry.
+	 * @return array
+	 */
+	private static function nav_attrs( array $item ): array {
+		$attrs = array(
+			'label' => $item['title'],
+			'url'   => $item['url'],
+		);
+		return $attrs + ( $item['id'] ? array(
+			'type' => $item['object'],
+			'id'   => $item['id'],
+			'kind' => 'post-type',
+		) : array( 'kind' => 'custom' ) );
+	}
+
+	/**
+	 * Classic menu item fields for a resolved menu entry.
+	 *
+	 * @param array $item Resolved entry.
+	 * @return array
+	 */
+	private static function nav_item( array $item ): array {
+		return array(
+			'menu-item-title'     => $item['title'],
+			'menu-item-url'       => $item['url'],
+			'menu-item-object'    => $item['id'] ? $item['object'] : 'custom',
+			'menu-item-object-id' => $item['id'],
+			'menu-item-type'      => $item['id'] ? 'post_type' : 'custom',
+			'menu-item-status'    => 'publish',
+		);
 	}
 
 	/**
@@ -1252,6 +1411,20 @@ class Importer {
 		$settings = (array) ( $this->content()['settings'] ?? array() );
 		$posts    = $this->job['map']['posts'];
 
+		// WordPress's untouched "Hello world!" post would lead the demo blog: keep it as a draft.
+		if ( ! empty( $settings['hide_sample_post'] ) ) {
+			$sample = get_page_by_path( 'hello-world', OBJECT, 'post' );
+			if ( $sample && 'publish' === $sample->post_status && $sample->post_modified === $sample->post_date ) {
+				$this->track( 'post_status', array( $sample->ID, 'publish' ) );
+				wp_update_post(
+					array(
+						'ID'          => $sample->ID,
+						'post_status' => 'draft',
+					)
+				);
+				$this->log( 'info', __( 'The sample "Hello world!" post was moved to drafts.', 'wpessential' ) );
+			}
+		}
 		if ( ! empty( $settings['front_page'] ) && isset( $posts[ $settings['front_page'] ] ) ) {
 			foreach ( array( 'show_on_front', 'page_on_front', 'page_for_posts' ) as $option ) {
 				$this->track( 'option', $option );
@@ -1363,6 +1536,34 @@ class Importer {
 		}
 		/* translators: %s: variation. */
 		$this->log( 'success', sprintf( __( 'Applied the %s colours and fonts.', 'wpessential' ), $styles['title'] ) );
+		$this->sync_site_kit( $data );
+	}
+
+	/**
+	 * Copy the variation's palette and fonts into Site Tools Kit, the single source of defaults (ADR-0239).
+	 *
+	 * @param array $data Variation data (theme.json shape).
+	 */
+	private function sync_site_kit( $data ) {
+		if ( ! class_exists( \WPEssential\Modules\SiteKit\SiteKitStore::class ) ) {
+			return;
+		}
+		$changes = array();
+		foreach ( (array) ( $data['settings']['color']['palette'] ?? array() ) as $colour ) {
+			if ( isset( $colour['slug'], $colour['color'] ) ) {
+				$changes[ 'color_' . sanitize_key( $colour['slug'] ) ] = (string) $colour['color'];
+			}
+		}
+		foreach ( (array) ( $data['settings']['typography']['fontFamilies'] ?? array() ) as $font ) {
+			if ( isset( $font['slug'], $font['name'] ) ) {
+				$changes[ 'font_' . sanitize_key( $font['slug'] ) ] = (string) $font['name'];
+			}
+		}
+		if ( array() === $changes ) {
+			return;
+		}
+		$this->track( 'option', \WPEssential\Modules\SiteKit\SiteKitStore::OPTION );
+		( new \WPEssential\Modules\SiteKit\SiteKitStore() )->update( $changes );
 	}
 
 	/**
@@ -1463,6 +1664,34 @@ class Importer {
 	}
 
 	/**
+	 * The demo's cart / checkout / account page takes the plain slug ("cart", not "cart-2") from the
+	 * store page it replaces; that page is kept, renamed "<slug>-previous".
+	 *
+	 * @param int $old Current store page.
+	 * @param int $new Demo page.
+	 */
+	private function take_slug( int $old, int $new ): void {
+		$old_post = $old && $old !== $new ? get_post( $old ) : null;
+		$new_post = get_post( $new );
+		if ( ! $old_post || ! $new_post || $old_post->post_name !== preg_replace( '/-\d+$/', '', $new_post->post_name ) ) {
+			return;
+		}
+		$slug = $old_post->post_name;
+		wp_update_post(
+			array(
+				'ID'        => $old,
+				'post_name' => $slug . '-previous',
+			)
+		);
+		wp_update_post(
+			array(
+				'ID'        => $new,
+				'post_name' => $slug,
+			)
+		);
+	}
+
+	/**
 	 * Store pages and shipping.
 	 *
 	 * @param array $woo Woo settings.
@@ -1473,6 +1702,7 @@ class Importer {
 			if ( isset( $this->job['map']['posts'][ $key ] ) ) {
 				$option = 'woocommerce_' . sanitize_key( $name ) . '_page_id';
 				$this->track( 'option', $option );
+				$this->take_slug( (int) get_option( $option ), (int) $this->job['map']['posts'][ $key ] );
 				update_option( $option, (int) $this->job['map']['posts'][ $key ] );
 			}
 		}
@@ -1603,6 +1833,17 @@ class Importer {
 				wp_delete_term( (int) $term[0], $term[1] );
 			}
 			++$count;
+		}
+		self::remove_definitions( (array) ( $record['definitions'] ?? array() ) );
+		foreach ( (array) ( $record['post_status'] ?? array() ) as $state ) {
+			if ( get_post( (int) $state[0] ) ) {
+				wp_update_post(
+					array(
+						'ID'          => (int) $state[0],
+						'post_status' => (string) $state[1],
+					)
+				);
+			}
 		}
 		foreach ( (array) ( $record['options'] ?? array() ) as $option => $value ) {
 			if ( null === $value ) {

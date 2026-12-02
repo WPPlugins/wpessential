@@ -17,6 +17,9 @@
 
 namespace WPEssential\Platform\Kit;
 
+use WPEssential\Platform\Admin\Core\ModuleToggleStore;
+use WPEssential\Modules\SiteKit\SiteKitBreakpoints;
+use WPEssential\Modules\SiteKit\SiteKitStore;
 use WPEssential\Platform\Admin\Elements\ElementRegistry;
 
 if ( ! defined( 'ABSPATH' ) ) {
@@ -384,6 +387,68 @@ class Kit {
 	}
 
 	/**
+	 * Defaults projected for the Gutenberg editor, with JSON shapes matching the registered schema.
+	 *
+	 * @param array $def Element definition.
+	 * @return array
+	 */
+	public static function editor_defaults( array $def ) {
+		$defaults = self::defaults( $def );
+		$attrs    = self::attributes( $def );
+		foreach ( self::groups( $def ) as $key => $group ) {
+			$defaults[ $key ] = (object) $defaults[ $key ];
+		}
+		foreach ( $attrs as $key => $attribute ) {
+			$is_object = ! empty( $attribute['responsive'] ) || in_array( $attribute['type'], array( 'breakpoints', 'image', 'icon' ), true );
+			if ( $is_object ) {
+				$defaults[ $key ] = (object) ( is_array( $defaults[ $key ] ) ? $defaults[ $key ] : array() );
+			}
+		}
+		return $defaults;
+	}
+
+	/**
+	 * Gutenberg inserter preview projected from an element definition.
+	 *
+	 * @param array $def Element definition.
+	 * @return array
+	 */
+	public static function editor_example( array $def ) {
+		$allowed    = self::attributes( $def ) + self::groups( $def );
+		$attributes = array_intersect_key( self::editor_defaults( $def ), $allowed );
+		$override   = is_array( $def['example'] ?? null ) ? $def['example'] : array();
+		$overrides  = is_array( $override['attributes'] ?? null ) ? array_intersect_key( $override['attributes'], $allowed ) : array();
+		$attributes = array_merge( $attributes, $overrides );
+		$example    = array( 'attributes' => $attributes );
+
+		if ( is_array( $override['innerBlocks'] ?? null ) ) {
+			$example['innerBlocks'] = $override['innerBlocks'];
+		} elseif ( 'container' === ( $def['name'] ?? '' ) || ! empty( $def['innerBlocks'] ) ) {
+			$example['innerBlocks'] = array(
+				array(
+					'name'       => 'core/heading',
+					'attributes' => array(
+						'level'   => 2,
+						'content' => __( 'Build a better WordPress site', 'wpessential' ),
+					),
+				),
+				array(
+					'name'       => 'core/paragraph',
+					'attributes' => array(
+						'content' => __( 'Add your content here and make it your own.', 'wpessential' ),
+					),
+				),
+			);
+		}
+
+		if ( isset( $override['viewportWidth'] ) && is_numeric( $override['viewportWidth'] ) ) {
+			$example['viewportWidth'] = max( 1, (int) $override['viewportWidth'] );
+		}
+
+		return $example;
+	}
+
+	/**
 	 * Element options plus the common Advanced options.
 	 *
 	 * @param array $def Definition.
@@ -484,45 +549,51 @@ class Kit {
 			foreach ( self::groups( $def ) as $key => $g ) {
 				$attrs[ $key ] = array( 'type' => 'object' );
 			}
-			register_block_type(
-				'wpessential/' . $name,
-				array(
-					'api_version'     => '3',
-					'title'           => $def['title'],
-					'category'        => 'wpessential',
-					'icon'            => $def['icon'] ?? 'star-filled',
-					'keywords'        => $def['keywords'] ?? array(),
-					'attributes'      => $attrs,
-					'supports'        => array(
-						'anchor' => true,
-						'html'   => false,
-					),
-					'style_handles'   => array( $handle ),
-					'editor_script'   => 'wpessential-kit-editor',
-					'render_callback' => static function ( $attributes, $content = '' ) use ( $name ) {
-						return self::render( $name, (array) $attributes, (string) $content );
-					},
-				)
+			$block_args = array(
+				'api_version'     => '3',
+				'title'           => $def['title'],
+				'category'        => 'wpessential',
+				'icon'            => $def['icon'] ?? 'star-filled',
+				'keywords'        => $def['keywords'] ?? array(),
+				'attributes'      => $attrs,
+				'supports'        => array(
+					'anchor' => true,
+					'html'   => false,
+				),
+				'style_handles'   => array( $handle ),
+				'editor_script'   => 'wpessential-kit-editor',
+				'render_callback' => static function ( $attributes, $content = '' ) use ( $name ) {
+					return self::render( $name, (array) $attributes, (string) $content );
+				},
 			);
+			if ( 'free' === $def['edition'] ) {
+				$block_args['example'] = self::editor_example( $def );
+			}
+			register_block_type( 'wpessential/' . $name, $block_args );
 			$editor_attrs = self::attributes( $def );
 			if ( ! empty( $def['innerBlocks'] ) ) {
 				unset( $editor_attrs['content'] ); // Elementor-only fallback; the block editor uses inner blocks.
 			}
+			$editor_defaults = array_intersect_key( self::editor_defaults( $def ), $editor_attrs + self::groups( $def ) );
 			$editor[ $name ] = array_merge(
 				array_intersect_key( $def, array_flip( array( 'name', 'title', 'icon', 'innerBlocks' ) ) ),
 				array(
 					'attributes' => $editor_attrs,
+					'defaults'   => $editor_defaults,
 					'groups'     => self::groups( $def ),
 					'panels'     => ( $def['panels'] ?? array( 'content' => __( 'Content', 'wpessential' ) ) ) + array( 'advanced' => __( 'Layout & effects', 'wpessential' ) ),
 				)
 			);
+			if ( 'free' === $def['edition'] ) {
+				$editor[ $name ]['example'] = self::editor_example( $def );
+			}
 		}
 		wp_add_inline_script(
 			'wpessential-kit-editor',
 			'window.wpessentialKit = ' . wp_json_encode(
 				array(
 					'elements'    => $editor,
-					'breakpoints' => array_merge( array( 'base' ), array_map( 'strval', array_keys( self::BREAKPOINTS ) ) ),
+					'breakpoints' => self::editor_breakpoints(),
 					'palette'     => self::palette(),
 					'groupFields' => Groups::fields(),
 					'icons'       => self::icons(),
@@ -533,6 +604,58 @@ class Kit {
 		);
 	}
 
+	/** Shared Site Tools Kit breakpoint options for the block editor; numeric defaults remain when the module is off. */
+	private static function editor_breakpoints() {
+		$rows = array();
+		$site_kit_enabled = class_exists( ModuleToggleStore::class )
+			&& ( new ModuleToggleStore() )->isEnabled( 'site-kit' )
+			&& class_exists( SiteKitStore::class )
+			&& class_exists( SiteKitBreakpoints::class );
+		if ( $site_kit_enabled ) {
+			$stored = ( new SiteKitStore() )->values();
+			foreach ( SiteKitBreakpoints::enabled( (array) ( $stored['breakpoints'] ?? array() ) ) as $key => $breakpoint ) {
+				$rows[] = array(
+					'key'   => $key === 'desktop' ? 'base' : (string) $key,
+					'label' => (string) $breakpoint['label'],
+					'width' => (int) $breakpoint['width'],
+					'dir'   => (string) $breakpoint['dir'],
+					'icon'  => $breakpoint['icon'],
+				);
+			}
+		}
+		if ( empty( $rows ) ) {
+			$rows[] = array(
+				'key'   => 'base',
+				'label' => '1440 · desktop',
+				'width' => 1440,
+				'dir'   => '',
+				'icon'  => array(
+					'id'  => 0,
+					'url' => '',
+				),
+			);
+			foreach ( self::BREAKPOINTS as $key => $query ) {
+				$rows[] = array(
+					'key'   => (string) $key,
+					'label' => (string) $key,
+					'width' => (int) $key,
+					'dir'   => strpos( $query, 'min-width' ) !== false ? 'min' : 'max',
+					'icon'  => array(
+						'id'  => 0,
+						'url' => '',
+					),
+				);
+			}
+		}
+		if ( in_array( $rows[0]['key'], array( 'desktop', 'base' ), true ) ) {
+			if ( $rows[0]['key'] === 'desktop' ) {
+				$rows[0]['key'] = 'base';
+			}
+			$rows[0]['dir'] = '';
+		}
+		return $rows;
+	}
+
 	/**
 	 * Theme palette slugs and names (colour options use slugs, so light/dark both work).
 	 *
@@ -541,13 +664,22 @@ class Kit {
 	public static function palette() {
 		$out = array();
 		if ( function_exists( 'wp_get_global_settings' ) ) {
-			foreach ( (array) wp_get_global_settings( array( 'color', 'palette', 'theme' ) ) as $c ) {
+			$palette = array_merge(
+				(array) wp_get_global_settings( array( 'color', 'palette', 'theme' ) ),
+				(array) wp_get_global_settings( array( 'color', 'palette', 'custom' ) )
+			);
+			foreach ( $palette as $c ) {
 				if ( is_array( $c ) && isset( $c['slug'], $c['name'] ) ) {
 					$out[ $c['slug'] ] = $c['name'];
 				}
 			}
 		}
-		return $out;
+		return function_exists( 'apply_filters' ) ? (array) apply_filters( 'wpessential_kit_global_palette', $out ) : $out;
+	}
+
+	/** Global typography names and properties, provided by the enabled Site Tools Kit. */
+	public static function typography_presets(): array {
+		return function_exists( 'apply_filters' ) ? (array) apply_filters( 'wpessential_kit_typography_presets', array() ) : array();
 	}
 
 	/**
@@ -910,11 +1042,31 @@ class Kit {
 	 */
 	private static function css( array $def, array $a, $id ) {
 		$root  = '#' . $id;
-		$rules = array( 'base' => array() );
+		$rules = array();
+		$breakpoints = self::editor_breakpoints();
+		$queries = array();
+		foreach ( $breakpoints as $breakpoint ) {
+			$key = (string) $breakpoint['key'];
+			$rules[ $key ] = array();
+			if ( $key === 'base' ) {
+				$queries[ $key ] = '';
+				continue;
+			}
+			$dir = (string) ( $breakpoint['dir'] ?? 'max' );
+			$width = (int) ( $breakpoint['width'] ?? 0 );
+			if ( $width > 0 && in_array( $dir, array( 'min', 'max' ), true ) ) {
+				$queries[ $key ] = '(' . $dir . '-width:' . $width . 'px)';
+			}
+		}
+		if ( ! isset( $rules['base'] ) ) {
+			$rules = array( 'base' => array() ) + $rules;
+			$queries = array( 'base' => '' ) + $queries;
+		}
+		$rules = array_merge( $rules, array_fill_keys( array_keys( $queries ), array() ) );
 		foreach ( self::attributes( $def ) as $key => $opt ) {
 			if ( 'breakpoints' === $opt['type'] ) {
 				foreach ( (array) ( $a[ $key ] ?? array() ) as $bp => $on ) {
-					if ( $on ) {
+					if ( $on && isset( $queries[ (string) $bp ] ) ) {
 						$rules[ (string) $bp ][ $root ][] = 'display:none';
 					}
 				}
@@ -925,6 +1077,23 @@ class Kit {
 			}
 			$sel    = empty( $opt['state'] ) ? $root : $root . ':hover,' . $root . ':focus-within';
 			$values = ! empty( $opt['responsive'] ) ? (array) $a[ $key ] : array( 'base' => $a[ $key ] );
+			if ( ! empty( $opt['responsive'] ) ) {
+				if ( isset( $values['desktop'] ) && ! isset( $values['base'] ) ) {
+					$values['base'] = $values['desktop'];
+				}
+				foreach ( $breakpoints as $breakpoint ) {
+					$key = (string) $breakpoint['key'];
+					if ( $key === 'base' || $key === 'desktop' || ! isset( $values[ $key ] ) || isset( $rules[ $key ] ) ) {
+						continue;
+					}
+					$width = (int) ( $breakpoint['width'] ?? 0 );
+					$dir = (string) ( $breakpoint['dir'] ?? 'max' );
+					if ( $width > 0 && in_array( $dir, array( 'min', 'max' ), true ) ) {
+						$rules[ $key ] = array();
+						$queries[ $key ] = '(' . $dir . '-width:' . $width . 'px)';
+					}
+				}
+			}
 			foreach ( $values as $bp => $value ) {
 				if ( '' === $value || null === $value || false === $value ) {
 					continue;
@@ -949,7 +1118,9 @@ class Kit {
 				// "map" turns one choice into several declarations, e.g. center => text-align + auto margins.
 				$wpe_decl = isset( $opt['map'][ $value ] ) ? preg_replace( '/[^a-z0-9:;%#.,() \\-]/i', '', $opt['map'][ $value ] ) : $opt['css'] . ':' . self::css_value( $opt, $value );
 
-				$rules[ (string) $bp ][ $sel ][] = $wpe_decl . ( ! empty( $opt['important'] ) ? '!important' : '' );
+				if ( isset( $rules[ (string) $bp ] ) ) {
+					$rules[ (string) $bp ][ $sel ][] = $wpe_decl . ( ! empty( $opt['important'] ) ? '!important' : '' );
+				}
 			}
 		}
 		foreach ( self::groups( $def ) as $key => $group ) {
@@ -988,7 +1159,7 @@ class Kit {
 			$custom = str_ireplace( array( '</', '<', '@import', 'expression(', 'javascript:' ), '', wp_strip_all_tags( $custom ) );
 			$custom = preg_replace( '/\bselector\b/', $root, $custom );
 		}
-		foreach ( array( 'base' => '' ) + self::BREAKPOINTS as $bp => $query ) {
+		foreach ( $queries as $bp => $query ) {
 			if ( empty( $rules[ (string) $bp ] ) ) {
 				continue;
 			}
@@ -996,7 +1167,7 @@ class Kit {
 			foreach ( $rules[ (string) $bp ] as $sel => $decls ) {
 				$block .= $sel . '{' . implode( ';', $decls ) . '}';
 			}
-			$out .= 'base' === $bp ? $block : '@media ' . $query . '{' . $block . '}';
+			$out .= '' === $query ? $block : '@media ' . $query . '{' . $block . '}';
 		}
 		// Container queries run against the nearest ancestor with container-type,
 		// not the viewport. Each optional threshold only hides this element.

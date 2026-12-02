@@ -11,14 +11,14 @@ class ComposerStaticInitc09c5bd5680ec1e47731b010c3ed6c3e
     );
 
     public static $prefixLengthsPsr4 = array (
-        'W' => 
+        'W' =>
         array (
             'WPEssential\\' => 12,
         ),
     );
 
     public static $prefixDirsPsr4 = array (
-        'WPEssential\\' => 
+        'WPEssential\\' =>
         array (
             0 => __DIR__ . '/../..' . '/frameworks',
         ),
@@ -69,6 +69,29 @@ class ComposerStaticInitc09c5bd5680ec1e47731b010c3ed6c3e
         'WPEssential\\Modules\\CustomPostTypes\\CustomPostTypeValidationAbilityHandler' => __DIR__ . '/../..' . '/frameworks/Modules/CustomPostTypes/CustomPostTypeValidationAbilityHandler.php',
         'WPEssential\\Modules\\CustomPostTypes\\CustomPostTypeValidationService' => __DIR__ . '/../..' . '/frameworks/Modules/CustomPostTypes/CustomPostTypeValidationService.php',
         'WPEssential\\Modules\\CustomPostTypes\\ExistingPostTypeOverrides' => __DIR__ . '/../..' . '/frameworks/Modules/CustomPostTypes/ExistingPostTypeOverrides.php',
+        'WPEssential\\Modules\\SiteKit\\SiteKitAbilities' => __DIR__ . '/../..' . '/frameworks/Modules/SiteKit/SiteKitAbilities.php',
+        'WPEssential\\Modules\\SiteKit\\SiteKitAdmin' => __DIR__ . '/../..' . '/frameworks/Modules/SiteKit/SiteKitAdmin.php',
+        'WPEssential\\Modules\\SiteKit\\SiteKitAjaxHandler' => __DIR__ . '/../..' . '/frameworks/Modules/SiteKit/SiteKitAjaxHandler.php',
+        'WPEssential\\Modules\\SiteKit\\SiteKitBreakpoints' => __DIR__ . '/../..' . '/frameworks/Modules/SiteKit/SiteKitBreakpoints.php',
+        'WPEssential\\Modules\\SiteKit\\SiteKitCompiler' => __DIR__ . '/../..' . '/frameworks/Modules/SiteKit/SiteKitCompiler.php',
+        'WPEssential\\Modules\\SiteKit\\SiteKitContentWidth' => __DIR__ . '/../..' . '/frameworks/Modules/SiteKit/SiteKitContentWidth.php',
+        'WPEssential\\Modules\\SiteKit\\SiteKitCustomizer' => __DIR__ . '/../..' . '/frameworks/Modules/SiteKit/SiteKitCustomizer.php',
+        'WPEssential\\Modules\\SiteKit\\SiteKitCustomizerControl' => __DIR__ . '/../..' . '/frameworks/Modules/SiteKit/SiteKitCustomizerControl.php',
+        'WPEssential\\Modules\\SiteKit\\SiteKitElementor' => __DIR__ . '/../..' . '/frameworks/Modules/SiteKit/SiteKitElementor.php',
+        'WPEssential\\Modules\\SiteKit\\SiteKitFonts' => __DIR__ . '/../..' . '/frameworks/Modules/SiteKit/SiteKitFonts.php',
+        'WPEssential\\Modules\\SiteKit\\SiteKitFrontend' => __DIR__ . '/../..' . '/frameworks/Modules/SiteKit/SiteKitFrontend.php',
+        'WPEssential\\Modules\\SiteKit\\SiteKitLegacyBreakpointPreview' => __DIR__ . '/../..' . '/frameworks/Modules/SiteKit/SiteKitLegacyBreakpointPreview.php',
+        'WPEssential\\Modules\\SiteKit\\SiteKitLegacyFontPreview' => __DIR__ . '/../..' . '/frameworks/Modules/SiteKit/SiteKitLegacyFontPreview.php',
+        'WPEssential\\Modules\\SiteKit\\SiteKitLegacyPreview' => __DIR__ . '/../..' . '/frameworks/Modules/SiteKit/SiteKitLegacyPreview.php',
+        'WPEssential\\Modules\\SiteKit\\SiteKitLegacyScalarPreview' => __DIR__ . '/../..' . '/frameworks/Modules/SiteKit/SiteKitLegacyScalarPreview.php',
+        'WPEssential\\Modules\\SiteKit\\SiteKitModule' => __DIR__ . '/../..' . '/frameworks/Modules/SiteKit/SiteKitModule.php',
+        'WPEssential\\Modules\\SiteKit\\SiteKitSanitizer' => __DIR__ . '/../..' . '/frameworks/Modules/SiteKit/SiteKitSanitizer.php',
+        'WPEssential\\Modules\\SiteKit\\SiteKitSchema' => __DIR__ . '/../..' . '/frameworks/Modules/SiteKit/SiteKitSchema.php',
+        'WPEssential\\Modules\\SiteKit\\SiteKitSeo' => __DIR__ . '/../..' . '/frameworks/Modules/SiteKit/SiteKitSeo.php',
+        'WPEssential\\Modules\\SiteKit\\SiteKitSnippets' => __DIR__ . '/../..' . '/frameworks/Modules/SiteKit/SiteKitSnippets.php',
+        'WPEssential\\Modules\\SiteKit\\SiteKitStore' => __DIR__ . '/../..' . '/frameworks/Modules/SiteKit/SiteKitStore.php',
+        'WPEssential\\Modules\\SiteKit\\SiteKitTokens' => __DIR__ . '/../..' . '/frameworks/Modules/SiteKit/SiteKitTokens.php',
+        'WPEssential\\Modules\\SiteKit\\SiteKitUnits' => __DIR__ . '/../..' . '/frameworks/Modules/SiteKit/SiteKitUnits.php',
         'WPEssential\\Modules\\Taxonomies\\ExistingTaxonomyOverrides' => __DIR__ . '/../..' . '/frameworks/Modules/Taxonomies/ExistingTaxonomyOverrides.php',
         'WPEssential\\Modules\\Taxonomies\\TaxonomyAbilityHandler' => __DIR__ . '/../..' . '/frameworks/Modules/Taxonomies/TaxonomyAbilityHandler.php',
         'WPEssential\\Modules\\Taxonomies\\TaxonomyAdminController' => __DIR__ . '/../..' . '/frameworks/Modules/Taxonomies/TaxonomyAdminController.php',
